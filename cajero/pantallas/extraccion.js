@@ -98,11 +98,8 @@
           <div class="feedback-msg" id="extraccion-feedback" role="alert"></div>
         </div>
 
-        <button type="button" class="atm-btn atm-btn--right slot-R2" id="btn-ext-continuar">
+        <button type="button" class="atm-btn atm-btn--right slot-R3" id="btn-ext-continuar">
           <span>Continuar</span>
-        </button>
-        <button type="button" class="atm-btn atm-btn--secondary atm-btn--right slot-R3" id="btn-ext-corregir">
-          <span>Corregir</span>
         </button>
         <button type="button" class="atm-btn atm-btn--danger atm-btn--right slot-R4" id="btn-ext-cancelar">
           <span>Cancelar</span>
@@ -187,7 +184,6 @@
     );
 
     contenedor.querySelector('#btn-ext-continuar').addEventListener('click', continuar);
-    contenedor.querySelector('#btn-ext-corregir').addEventListener('click', corregir);
     contenedor.querySelector('#btn-ext-cancelar').addEventListener('click', cancelar);
 
     app.configurarBotonesLaterales({
@@ -195,8 +191,7 @@
       L2: () => seleccionarMontoRapido(montosRapidos[1]),
       L3: () => seleccionarMontoRapido(montosRapidos[2]),
       L4: () => seleccionarMontoRapido(montosRapidos[3]),
-      R2: continuar,
-      R3: corregir,
+      R3: continuar,
       R4: cancelar
     });
 
