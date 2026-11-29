@@ -50,11 +50,8 @@
             <div class="feedback-msg" id="pin-feedback" role="alert"></div>
           </div>
 
-          <button type="button" class="atm-btn atm-btn--right slot-R2" id="btn-pin-continuar">
+          <button type="button" class="atm-btn atm-btn--right slot-R3" id="btn-pin-continuar">
             <span>Continuar</span>
-          </button>
-          <button type="button" class="atm-btn atm-btn--secondary atm-btn--right slot-R3" id="btn-pin-corregir">
-            <span>Corregir</span>
           </button>
           <button type="button" class="atm-btn atm-btn--danger atm-btn--right slot-R4" id="btn-pin-cancelar">
             <span>Cancelar</span>
@@ -155,12 +152,10 @@
       tecladoSlot.appendChild(teclado);
 
       contenedor.querySelector('#btn-pin-continuar').addEventListener('click', continuar);
-      contenedor.querySelector('#btn-pin-corregir').addEventListener('click', corregir);
       contenedor.querySelector('#btn-pin-cancelar').addEventListener('click', cancelar);
 
       app.configurarBotonesLaterales({
-        R2: continuar,
-        R3: corregir,
+        R3: continuar,
         R4: cancelar
       });
 
