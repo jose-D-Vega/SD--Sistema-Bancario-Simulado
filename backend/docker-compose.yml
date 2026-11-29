@@ -59,6 +59,7 @@ services:
       BANCO_PRIVATE_KEY: ${BANCO_PRIVATE_KEY}
       REGISTRO_BANCOS_PATH: /registro_bancos.json
       ADMIN_API_KEY: ${ADMIN_API_KEY}
+      ATM_API_KEY: ${ATM_API_KEY}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
     volumes:
       - ./registro_bancos.json:/registro_bancos.json:ro
@@ -115,6 +116,7 @@ services:
       BANCO_PRIVATE_KEY: ${BCO_TEST_PRIVATE_KEY}
       REGISTRO_BANCOS_PATH: /registro_bancos.json
       ADMIN_API_KEY: ${BCO_TEST_ADMIN_API_KEY}
+      ATM_API_KEY: ${BCO_TEST_ATM_API_KEY}
     volumes:
       - ./registro_bancos_bco_test.json:/registro_bancos.json:ro
     depends_on:

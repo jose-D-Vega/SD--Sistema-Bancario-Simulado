@@ -329,24 +329,45 @@ func derefOrVacio(s *string) string {
 }
 
 // IniciarJobReconciliacion lanza un goroutine que reintenta periódicamente
-// todas las operaciones PENDIENTE de este banco. No bloquea: corre en
+// todas las operaciones PENDIENTE de este banco -- tanto transferencias
+// interbancarias salientes como retiros de cajero que iniciamos nosotros
+// sobre cuentas ajenas (ver cajero_operaciones.go). No bloquea: corre en
 // segundo plano mientras el proceso esté vivo.
 func IniciarJobReconciliacion(dbConn *sqlx.DB, cliente *interbanco.Cliente, registro map[string]config.BancoRegistrado, bancoID string, intervalo time.Duration) {
 	go func() {
 		ticker := time.NewTicker(intervalo)
 		defer ticker.Stop()
 		for range ticker.C {
-			var pendientes []models.Operacion
-			err := dbConn.Select(&pendientes, `
+			var transferenciasPendientes []models.Operacion
+			err := dbConn.Select(&transferenciasPendientes, `
 				SELECT * FROM operaciones WHERE banco_origen = $1 AND tipo = $2 AND estado = $3
 			`, bancoID, models.TipoTransferenciaInterbancaria, models.OperacionPendiente)
 			if err != nil {
-				log.Printf("job de reconciliación: error listando pendientes: %v", err)
+				log.Printf("job de reconciliación: error listando transferencias pendientes: %v", err)
+			} else {
+				for _, op := range transferenciasPendientes {
+					if resultado := ReconciliarOperacion(dbConn, cliente, registro, op); resultado.Estado != models.OperacionPendiente {
+						log.Printf("job de reconciliación: transferencia %s pasó a %s", op.IdempotencyKey, resultado.Estado)
+					}
+				}
+			}
+
+			// Retiros de cajero que NOSOTROS iniciamos sobre una cuenta
+			// ajena (banco_destino != bancoID). Los que son sobre una
+			// cuenta propia nunca llegan a PENDIENTE: se resuelven en el
+			// acto, sin red (ver ejecutarRetiroLocal en cajero.go).
+			var retirosPendientes []models.Operacion
+			err = dbConn.Select(&retirosPendientes, `
+				SELECT * FROM operaciones
+				WHERE banco_origen = $1 AND tipo = $2 AND estado = $3 AND banco_destino != $1
+			`, bancoID, models.TipoRetiroCajero, models.OperacionPendiente)
+			if err != nil {
+				log.Printf("job de reconciliación: error listando retiros de cajero pendientes: %v", err)
 				continue
 			}
-			for _, op := range pendientes {
-				if resultado := ReconciliarOperacion(dbConn, cliente, registro, op); resultado.Estado != models.OperacionPendiente {
-					log.Printf("job de reconciliación: %s pasó a %s", op.IdempotencyKey, resultado.Estado)
+			for _, op := range retirosPendientes {
+				if resultado := ReconciliarRetiroCajero(dbConn, cliente, registro, op); resultado.Estado != models.OperacionPendiente {
+					log.Printf("job de reconciliación: retiro de cajero %s pasó a %s", op.IdempotencyKey, resultado.Estado)
 				}
 			}
 		}

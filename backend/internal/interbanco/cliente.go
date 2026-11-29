@@ -74,14 +74,18 @@ func (c *Cliente) ConsultarCredito(ctx context.Context, baseURL, transferID stri
 }
 
 // CuentaRemota es la respuesta de GET /cuentas/:numero_cuenta de OTRO
-// banco. A propósito solo trae lo que el doc 02 expone en esa consulta
-// (nunca el saldo): alcanza para resolver un destinatario antes de
-// transferir, sin filtrar información que ese banco no comparte.
+// banco. El doc 02, sección 5, solo garantiza "existe, activa" y deja el
+// titular "a criterio de cada banco" -- nunca promete un saldo. Saldo
+// queda como puntero a propósito: si el banco remoto no lo expone (está
+// en todo su derecho según el contrato), acá llega nil y quien arma la
+// respuesta para el cajero (ver handlers.ConsultarCuentaCajero) tiene que
+// poder distinguir "no vino" de "vino en cero".
 type CuentaRemota struct {
 	BancoID      string `json:"banco_id"`
 	NumeroCuenta string `json:"numero_cuenta"`
 	Titular      string `json:"titular"`
 	Estado       string `json:"estado"`
+	Saldo        *int64 `json:"saldo,omitempty"`
 }
 
 // ConsultarCuenta llama a GET /cuentas/:numero_cuenta de otro banco (la
@@ -131,6 +135,97 @@ func (c *Cliente) ConsultarCuenta(ctx context.Context, baseURL, numeroCuenta str
 		return nil, fmt.Errorf("respuesta inválida del banco destino: %w", err)
 	}
 	return &cuenta, nil
+}
+
+// RetiroCajeroPayload es el body de POST /cajero/autorizaciones (doc 03,
+// sección 2) tal cual lo definió el banco emisor de la cuenta -- lo usamos
+// acá para llamar a OTRO banco cuando nuestro propio cajero recibió una
+// tarjeta que no es nuestra (ver handlers.OperarCajero).
+type RetiroCajeroPayload struct {
+	OperacionID  string `json:"operacion_id"`
+	BancoCuenta  string `json:"banco_cuenta"`
+	NumeroCuenta string `json:"numero_cuenta"`
+	Pin          string `json:"pin"`
+	Importe      int64  `json:"importe"`
+	Moneda       string `json:"moneda"`
+}
+
+// RespuestaCajero es la respuesta de POST/GET /cajero/autorizaciones (doc
+// 03): la misma idea que RespuestaCredito, pero con el campo que usa el
+// protocolo de cajero (operacion_id) en vez del de transferencias
+// (transfer_id), y "AUTORIZADO"/"RECHAZADO" en vez de
+// "ACREDITADO"/"RECHAZADO".
+type RespuestaCajero struct {
+	OperacionID   string `json:"operacion_id"`
+	Estado        string `json:"estado"`
+	MotivoRechazo string `json:"motivo_rechazo"`
+}
+
+// SolicitarRetiroCajero llama a POST /cajero/autorizaciones del banco
+// emisor de la cuenta (doc 03, sección 2). Es la contraparte saliente de
+// handlers.AutorizarRetiroCajero: ese endpoint recibe este mismo pedido
+// cuando el cajero que llama es de OTRO banco; esto es lo que usamos
+// cuando el cajero somos nosotros y la tarjeta es ajena.
+func (c *Cliente) SolicitarRetiroCajero(ctx context.Context, baseURL string, payload RetiroCajeroPayload) (*RespuestaCajero, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("armando payload: %w", err)
+	}
+	return c.requestCajero(ctx, http.MethodPost, baseURL, "/cajero/autorizaciones", payload.OperacionID, body)
+}
+
+// ConsultarAutorizacionCajero llama a GET
+// /cajero/autorizaciones/{operacion_id} del banco emisor (doc 03, sección
+// 3): para cuando SolicitarRetiroCajero no respondió a tiempo y hay que
+// verificar el resultado real antes de asumir nada (mismo principio que
+// ConsultarCredito para transferencias).
+func (c *Cliente) ConsultarAutorizacionCajero(ctx context.Context, baseURL, operacionID string) (*RespuestaCajero, error) {
+	return c.requestCajero(ctx, http.MethodGet, baseURL, "/cajero/autorizaciones/"+operacionID, operacionID, nil)
+}
+
+func (c *Cliente) requestCajero(ctx context.Context, method, baseURL, path, idempotencyKey string, body []byte) (*RespuestaCajero, error) {
+	timestamp := time.Now().UTC().Format(time.RFC3339)
+	canonical := crypto.CanonicalString(method, path, c.BancoID, idempotencyKey, timestamp, body)
+	signature := crypto.Sign(c.PrivateKey, canonical)
+
+	var reader *bytes.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	} else {
+		reader = bytes.NewReader([]byte{})
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, baseURL+path, reader)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Bank-Id", c.BancoID)
+	req.Header.Set("X-Timestamp", timestamp)
+	req.Header.Set("X-Idempotency-Key", idempotencyKey)
+	req.Header.Set("X-Signature", signature)
+
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return nil, err // error de red/timeout: el llamador decide cómo reaccionar
+	}
+	defer resp.Body.Close()
+
+	var parsed struct {
+		OperacionID   string `json:"operacion_id"`
+		Estado        string `json:"estado"`
+		MotivoRechazo string `json:"motivo_rechazo"`
+		Error         string `json:"error"`
+		Mensaje       string `json:"mensaje"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
+		return nil, fmt.Errorf("respuesta inválida del banco destino: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, &ErrorInterbancario{Codigo: parsed.Error, Mensaje: parsed.Mensaje, Status: resp.StatusCode}
+	}
+	return &RespuestaCajero{OperacionID: parsed.OperacionID, Estado: parsed.Estado, MotivoRechazo: parsed.MotivoRechazo}, nil
 }
 
 func (c *Cliente) request(ctx context.Context, method, baseURL, path, idempotencyKey string, body []byte) (*RespuestaCredito, error) {

@@ -158,3 +158,38 @@ func RequireAdminKey(adminKey string) gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// RequireATMKey protege las rutas nuevas de "cajero-cliente" (ver
+// cajero_operaciones.go): a diferencia de VerifyBankSignature (pensado
+// para que OTRO banco llame a este backend) o RequireSesion (pensado para
+// un usuario humano logueado en la app), estas rutas las llama nuestra
+// propia UI de cajero (cajero/js en el navegador/kiosko), que no tiene ni
+// debe tener la clave privada Ed25519 del banco, ni un login de banca
+// personal.
+//
+// Es, a propósito, el mismo mecanismo simple que RequireAdminKey (un
+// secreto compartido en un header, fail-closed si no está configurado) --
+// la diferencia es de uso, no de fuerza: ADMIN_API_KEY la conoce el
+// equipo que opera el banco, ATM_API_KEY la conoce el proceso/servicio
+// que sirve la UI del cajero. Mantenerlas separadas evita que comprometer
+// una abra la otra.
+func RequireATMKey(atmKey string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if atmKey == "" {
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
+				"error": "esta ruta requiere ATM_API_KEY configurada en el servidor",
+			})
+			return
+		}
+
+		recibida := c.GetHeader("X-Atm-Key")
+		if len(recibida) != len(atmKey) || subtle.ConstantTimeCompare([]byte(recibida), []byte(atmKey)) != 1 {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+				"error": "falta o es inválido el header X-Atm-Key",
+			})
+			return
+		}
+
+		c.Next()
+	}
+}

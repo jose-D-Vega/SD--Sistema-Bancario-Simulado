@@ -194,8 +194,9 @@ de usuario final real, además de lo mínimo que pide el BCP:
 
 ### Pendiente / fuera de este backend
 
-- `frontend/` y `cajero/` (la interfaz del cajero) están vacíos
-  todavía — lo hecho hasta ahora es solo este backend.
+- `frontend/` y `cajero/` son prototipos de interfaz con datos simulados
+  propios (ver sus respectivos README); ninguno de los dos está conectado
+  todavía a esta API.
 - Sí hay tests automatizados (`go test ./...`, en `internal/handlers/`):
   cubren transferencias internas e interbancarias (incluida la
   verificación de dueño y el campo `concepto`), cajero, firma Ed25519,

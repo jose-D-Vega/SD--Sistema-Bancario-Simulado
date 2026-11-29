@@ -131,6 +131,22 @@ func main() {
 		cajero.GET("/autorizaciones/:operacion_id", handlers.ConsultarAutorizacionCajero(dbConn, cfg.BancoID))
 	}
 
+	// Rutas del "cajero-cliente": las llama nuestra propia UI de cajero
+	// (cajero/js), nunca otro banco (por eso NO llevan VerifyBankSignature)
+	// ni un usuario de banca personal (por eso tampoco RequireSesion).
+	// Protegidas con un secreto propio (ver handlers.RequireATMKey) porque
+	// mueven dinero (OperarCajero) o exponen datos de cuenta
+	// (ConsultarCuentaCajero) y este backend ya está expuesto en red para
+	// el contrato interbancario.
+	cajeroCliente := router.Group("/cajero")
+	cajeroCliente.Use(handlers.RequireATMKey(cfg.ATMAPIKey))
+	{
+		cajeroCliente.POST("/operaciones", handlers.OperarCajero(dbConn, cfg.BancoID, cliente, registro))
+		cajeroCliente.GET("/operaciones/:operacion_id", handlers.ConsultarOperacionCajero(dbConn, cfg.BancoID, cliente, registro))
+		cajeroCliente.POST("/pin/validar", handlers.ValidarPinCajero(dbConn, cfg.BancoID))
+		cajeroCliente.GET("/cuentas/:numero_cuenta", handlers.ConsultarCuentaCajero(dbConn, cfg.BancoID, cliente, registro))
+	}
+
 	log.Printf("Sudameris backend escuchando en :%s (banco_id=%s)", cfg.Port, cfg.BancoID)
 	if err := router.Run(":" + cfg.Port); err != nil {
 		log.Fatalf("error arrancando el servidor: %v", err)
