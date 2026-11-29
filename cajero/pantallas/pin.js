@@ -12,6 +12,8 @@
     render(contenedor, app) {
       app.actualizarIndicadoresHardware({ tarjeta: 'active', efectivo: '' });
       global.ATMState.limpiarPin();
+      const proposito = global.ATMState.datos.pinPurpose || 'login';
+      const tarjetaId = global.ATMState.datos.tarjetaSesionId;
       let validando = false;
 
       contenedor.innerHTML = `
@@ -36,7 +38,8 @@
               </svg>
             </div>
 
-            <h2 class="pin-prompt">Digitá tu PIN</h2>
+            <h2 class="pin-prompt">${proposito === 'extraccion' ? 'Validá tu tarjeta para extraer' : 'Digitá tu PIN'}</h2>
+            ${proposito === 'extraccion' ? '<p class="atm-subtext pin-context">Por seguridad, ingresá el PIN de tu tarjeta antes de continuar.</p>' : ''}
 
             <div class="pin-box" id="pin-dots" aria-label="PIN de 4 dígitos">
               <span class="pin-dot"></span>
@@ -110,15 +113,20 @@
         mostrarMensaje('Validando PIN...', 'info');
 
         global.ATMState.registrarTimeout(() => {
-          const resultado = global.ATMData.validarPin(pinActual);
+          const resultado = global.ATMData.validarPin(pinActual, tarjetaId);
           // No conservar el PIN luego de validar
           global.ATMState.limpiarPin();
           actualizarPuntos();
 
           if (resultado.ok) {
-            global.ATMState.datos.autenticado = true;
             global.ATMState.datos.intentosPinFallidos = 0;
-            app.irA('menu');
+            if (proposito === 'extraccion') {
+              global.ATMState.datos.pinPurpose = 'login';
+              app.irA('recibo');
+            } else {
+              global.ATMState.datos.autenticado = true;
+              app.irA('menu');
+            }
             return;
           }
 

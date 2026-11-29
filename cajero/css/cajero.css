@@ -500,6 +500,8 @@ input:focus-visible {
   opacity: 0.92;
 }
 
+.debit-card-holder { position: relative; z-index: 1; margin-top: -8px; font-size: 9px; font-weight: 700; letter-spacing: 0.09em; color: rgba(255, 255, 255, 0.88); }
+
 .card-reader-arrow {
   display: flex;
   flex-direction: column;
@@ -1017,64 +1019,60 @@ input:focus-visible {
   letter-spacing: 0.08em;
 }
 
-/* Componentes: selección de cuenta, resúmenes, extracto y formularios ATM */
-.account-choice-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: min(460px, 100%);
+/* Selector previo al ingreso: integrado en el gabinete y deslizable */
+.card-selector-trigger { position: fixed; z-index: 30; top: 22px; left: 26px; display: inline-flex; align-items: center; gap: 9px; padding: 11px 16px; color: #E7F7EC; background: linear-gradient(135deg,#245744,#18392D); border: 1px solid rgba(185,220,198,.35); border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,.24), inset 0 1px rgba(255,255,255,.12); font-weight: 700; letter-spacing: .02em; transition: transform .2s, background .2s; }
+.card-selector-trigger:hover { transform: translateY(-2px); background: #2B694D; }
+.card-selector-trigger[hidden], .cards-drawer[hidden], .drawer-backdrop[hidden] { display:none; }
+.drawer-backdrop { position:fixed; inset:0; z-index:39; background:rgba(3,20,14,.48); backdrop-filter:blur(2px); }
+.cards-drawer { position:fixed; z-index:40; inset:0 auto 0 0; width:min(390px,92vw); padding:26px 22px; overflow-y:auto; color:#18382B; background:linear-gradient(165deg,#F9FCF8,#EAF2E9); box-shadow:18px 0 50px rgba(0,0,0,.3); animation:drawerIn .24s ease-out; }
+@keyframes drawerIn { from { transform:translateX(-100%); opacity:.7 } to { transform:translateX(0); opacity:1 } }
+.drawer-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.drawer-kicker { color:#43805D; font-size:10px; font-weight:800; letter-spacing:.14em; }
+.drawer-heading h2 { margin:3px 0 0; font:800 22px Manrope,sans-serif; color:#064B35; }
+.drawer-close { width:38px; height:38px; border-radius:50%; color:#28543E; background:#E1ECE0; font-size:26px; line-height:1; }
+.drawer-copy { margin:10px 0 18px; color:#66786E; font-size:13px; }
+.demo-cards-list { display:grid; gap:12px; }
+.demo-bank-card { position:relative; display:flex; flex-direction:column; gap:12px; min-height:150px; padding:15px 17px; overflow:hidden; text-align:left; color:white; border-radius:15px; box-shadow:0 8px 18px rgba(13,43,29,.2),inset 0 1px rgba(255,255,255,.26); cursor:grab; transition:transform .18s,box-shadow .18s; }
+.demo-bank-card::after { content:''; position:absolute; width:180px; height:180px; right:-55px; top:-100px; border:1px solid rgba(255,255,255,.15); border-radius:50%; box-shadow:0 0 0 18px rgba(255,255,255,.045),0 0 0 38px rgba(255,255,255,.035); }
+.demo-bank-card:hover,.demo-bank-card.is-selected { transform:translateY(-2px); box-shadow:0 11px 24px rgba(13,43,29,.27),0 0 0 2px #A6DDB7; }
+.demo-bank-card:active { cursor:grabbing; }
+.card-tone-green { background:linear-gradient(125deg,#07563C,#23815A); }
+.card-tone-green-dark { background:linear-gradient(125deg,#063D30,#17604A); }
+.card-tone-blue { background:linear-gradient(125deg,#123B72,#267DB0); }
+.card-tone-gray { background:linear-gradient(125deg,#424B50,#858E92); }
+.card-tone-orange { background:linear-gradient(125deg,#B84D12,#EE8B26); }
+.demo-card-bank,.demo-card-bottom { display:flex; justify-content:space-between; align-items:center; position:relative; z-index:1; font:800 13px Manrope,sans-serif; letter-spacing:.035em; }
+.demo-card-bank small { font:700 10px 'DM Sans',sans-serif; letter-spacing:.1em; }
+.demo-card-chip { width:32px; height:23px; border-radius:6px; background:linear-gradient(135deg,#F4E3A6,#B9A060); box-shadow:inset 0 0 0 1px rgba(255,255,255,.38); }
+.demo-card-number { position:relative; z-index:1; font:600 14px 'DM Sans',sans-serif; letter-spacing:.095em; }
+.demo-card-holder { position:relative; z-index:1; margin-top:-7px; font-size:9px; font-weight:700; letter-spacing:.1em; color:rgba(255,255,255,.84); }
+.demo-card-bottom { font:500 11px 'DM Sans',sans-serif; color:rgba(255,255,255,.9); }
+.demo-card-bottom strong { font-size:12px; }
+.debit-card-preview.card-tone-green,.debit-card-preview.card-tone-green-dark,.debit-card-preview.card-tone-blue,.debit-card-preview.card-tone-gray,.debit-card-preview.card-tone-orange { color:#fff; }
+.debit-card-preview.card-tone-green { background:linear-gradient(135deg,#07563C,#23815A); }
+.debit-card-preview.card-tone-green-dark { background:linear-gradient(135deg,#063D30,#17604A); }
+.debit-card-preview.card-tone-blue { background:linear-gradient(135deg,#123B72,#267DB0); }
+.debit-card-preview.card-tone-gray { background:linear-gradient(135deg,#424B50,#858E92); }
+.debit-card-preview.card-tone-orange { background:linear-gradient(135deg,#B84D12,#EE8B26); }
+.preview-account-type { position:absolute; right:14px; bottom:11px; font-size:10px; font-weight:700; color:rgba(255,255,255,.85); }
+.welcome-selected-bank { margin:-5px 0 0; font-size:12px; color:var(--texto-secundario); }
+.card-insert-visual.is-drop-ready { outline:3px solid #35A96B; outline-offset:4px; background:#E2F2E4; transform:scale(1.015); }
+.card-insert-visual.is-drop-ready .reader-slot-box { background:#D8F1DF; border-style:solid; box-shadow:0 0 0 6px rgba(46,147,88,.12); }
+.pin-context { margin:-8px 0 0; font-size:14px; }
+.card-detail-layout { gap:15px; max-width:680px; margin:auto; }
+.card-detail-layout .card-visual-mini { width:min(420px,100%); min-height:155px; margin:0 auto; }
+.card-visual-mini.card-tone-blue { background:linear-gradient(125deg,#123B72,#267DB0); }
+.card-visual-mini.card-tone-gray { background:linear-gradient(125deg,#424B50,#858E92); }
+.card-visual-mini.card-tone-orange { background:linear-gradient(125deg,#B84D12,#EE8B26); }
+.card-visual-mini.card-tone-green-dark { background:linear-gradient(125deg,#063D30,#17604A); }
+
+@media (max-width:740px) {
+  .card-selector-trigger { top:8px; left:10px; padding:9px 12px; font-size:12px; }
+  .cards-drawer { padding:20px 16px; }
+  .demo-bank-card { min-height:138px; }
 }
 
-.account-choice-btn {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  width: 100%;
-  padding: 16px 20px;
-  border-radius: 12px;
-  background: #FFFFFF;
-  border: 2px solid #C5D8C2;
-  text-align: left;
-  box-shadow: 0 3px 0 #C5D8C2;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
-}
-
-.account-choice-btn:hover {
-  background: var(--fondo-claro);
-  border-color: var(--verde-principal);
-}
-
-.account-choice-btn:active {
-  transform: translateY(2px);
-  box-shadow: none;
-}
-
-.account-choice-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.account-choice-meta strong {
-  font-family: 'Manrope', sans-serif;
-  font-size: 17px;
-  color: var(--verde-oscuro);
-}
-
-.account-choice-meta span {
-  font-size: 13px;
-  color: var(--texto-secundario);
-}
-
-.account-choice-balance {
-  font-family: 'Manrope', sans-serif;
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--verde-principal);
-  font-variant-numeric: tabular-nums;
-}
-
+/* Componentes: resúmenes, extracto y formularios ATM */
 .info-summary-card {
   width: min(440px, 100%);
   background: #FFFFFF;
@@ -1260,6 +1258,8 @@ input:focus-visible {
   letter-spacing: 0.12em;
   margin-bottom: 12px;
 }
+
+.card-visual-mini-holder { margin: -7px 0 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; opacity: 0.86; }
 
 .card-visual-mini-foot {
   display: flex;

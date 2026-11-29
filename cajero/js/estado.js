@@ -8,6 +8,9 @@
   const estadoInicial = () => ({
     pantallaActual: 'bienvenida',
     tarjetaInsertada: false,
+    tarjetaSeleccionadaId: 'sud-ca',
+    tarjetaSesionId: null,
+    pinPurpose: 'login',
     autenticado: false,
     pinIngresado: '',
     intentosPinFallidos: 0,
@@ -66,9 +69,15 @@
       this.datos.cuentaSeleccionadaId = cuentaId || null;
     },
 
+    obtenerTarjetaActiva() {
+      return global.ATMData.obtenerTarjeta(this.datos.tarjetaSesionId || this.datos.tarjetaSeleccionadaId);
+    },
+
     reiniciarSesion() {
+      const tarjetaSeleccionadaId = this.datos.tarjetaSeleccionadaId || 'sud-ca';
       this.limpiarTemporizadores();
       this.datos = estadoInicial();
+      this.datos.tarjetaSeleccionadaId = tarjetaSeleccionadaId;
     }
   };
 
