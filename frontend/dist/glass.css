@@ -127,6 +127,12 @@ input.invalid:focus,textarea.invalid:focus{border-color:#c62828;box-shadow:0 0 0
 .product-cta span:last-child{font-size:19px;font-weight:400;letter-spacing:0;line-height:1;opacity:.9}
 .product-cta:hover{background:linear-gradient(120deg,#2b8450,#146040)}
 .offline-msg{font-size:14px;line-height:1.7;color:#9c6757;margin:-6px 0 24px}
+/* Términos y condiciones */
+.terms-page{padding-bottom:44px}
+.terms-back{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#42634c;padding:2px 0;margin-bottom:14px}
+.terms-page h2{font-size:27px;margin:0 0 18px;letter-spacing:-.6px}
+.terms-text p{font-size:13.5px;line-height:1.85;color:#3f554b;margin:0 0 14px;text-align:justify}
+.terms-link{color:#2b6540;text-decoration:underline;text-underline-offset:3px;font-weight:600}
 /* En mobile el fondo claro llega hasta abajo (detrás de la barra) en
    Inicio, Perfil y Opciones, sin dejar la franja oscura al final. */
 .app-shell{display:flex;flex-direction:column;padding-bottom:0}

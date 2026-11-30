@@ -81,6 +81,7 @@ const app = createApp({
     const passwordHasWhitespace = (value) => /\s/.test(value);
     const logged = ref(false),
       page = ref("inicio"),
+      termsFrom = ref("inicio"),
       auth = ref("login"),
       credentials = ref({ user: "", password: "" }),
       registration = ref({
@@ -249,6 +250,26 @@ const app = createApp({
       if (cuenta)
         notify("Cuenta ••••" + cuenta.number.slice(-4) + " seleccionada");
     };
+    // El texto legal vive en terminos.md; se carga al abrir la página.
+    const terminosParrafos = ref([]);
+    let terminosCargados = false;
+    const cargarTerminos = async () => {
+      if (terminosCargados) return;
+      try {
+        const res = await fetch("terminos.md", { cache: "no-cache" });
+        if (!res.ok) throw new Error();
+        const texto = await res.text();
+        terminosParrafos.value = texto
+          .split(/\r?\n\s*\r?\n/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+        terminosCargados = true;
+      } catch {
+        terminosParrafos.value = [
+          "No pudimos cargar los términos y condiciones. Probá de nuevo más tarde.",
+        ];
+      }
+    };
     const go = (p) => {
       if (p === "perfil") {
         profileErrors.value = {};
@@ -258,6 +279,17 @@ const app = createApp({
         aliasTarget.value = -1;
       }
       page.value = p;
+      window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    // Términos y condiciones: se abren desde el registro, sin cerrar sesión.
+    const abrirTerminos = () => {
+      termsFrom.value = page.value;
+      page.value = "terminos";
+      cargarTerminos();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    const cerrarTerminos = () => {
+      page.value = termsFrom.value || "inicio";
       window.scrollTo({ top: 0, behavior: "instant" });
     };
     const resetSession = () => {
@@ -1070,6 +1102,9 @@ const app = createApp({
       estadoLabel,
       formatearAlias,
       seleccionarCuenta,
+      abrirTerminos,
+      cerrarTerminos,
+      terminosParrafos,
       usernameEdited,
       sugerirUsuario,
       account,

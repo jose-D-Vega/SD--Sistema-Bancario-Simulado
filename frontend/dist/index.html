@@ -28,7 +28,18 @@
         </div>
       </aside>
       <main class="app-shell">
-        <template v-if="!logged"
+        <template v-if="page==='terminos'"
+          ><div class="page terms-page">
+            <button type="button" class="terms-back" @click="cerrarTerminos">
+              ← Volver
+            </button>
+            <h2>Términos y condiciones</h2>
+            <div class="terms-text">
+              <p v-for="(parrafo, i) in terminosParrafos" :key="i">{{parrafo}}</p>
+            </div>
+          </div></template
+        >
+        <template v-else-if="!logged"
           ><div class="auth">
             <div class="auth-brand">
               <strong>SUDAMERIS</strong><span>esta vez, funcional.</span>
@@ -69,7 +80,7 @@
                 </label>
                 <label v-if="auth==='register'">Repetir contraseña<input type="password" v-model="registration.confirm" :class="{invalid:fieldErrors.confirm}" autocomplete="new-password" @input="fieldErrors.confirm=''" /><small class="field-error" v-if="fieldErrors.confirm">{{fieldErrors.confirm}}</small></label>
                 <button v-if="auth==='login'" type="button" class="text-link align-right" @click="setAuth('recover')">Olvidé mi contraseña</button>
-                <label v-if="auth==='register'" class="check"><input type="checkbox" v-model="registration.accepted" @change="fieldErrors.terms=''" /> Acepto las condiciones de uso.</label>
+                <label v-if="auth==='register'" class="check"><input type="checkbox" v-model="registration.accepted" @change="fieldErrors.terms=''" /><a href="#" class="terms-link" @click.prevent.stop="abrirTerminos">Acepto los términos y condiciones.</a></label>
                 <small class="field-error" v-if="fieldErrors.terms">{{fieldErrors.terms}}</small>
               </template>
               <p class="error" v-if="authError">{{authError}}</p>
