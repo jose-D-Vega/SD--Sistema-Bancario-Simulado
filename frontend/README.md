@@ -4,6 +4,43 @@ Interfaz inspirada en el PDF del equipo, con acceso local validado, cuentas
 corrientes y cajas de ahorro. Servir `dist` con cualquier servidor HTTP
 estático. Vue y el generador QR están incluidos localmente.
 
+## Modo conectado (opcional)
+
+`dist/config.js` decide de dónde salen los datos:
+
+- `api: ""` → **demo local**: todo vive en `localStorage`, como antes.
+- `api: "http://localhost:8080"` → **conectado**: login, cuentas, movimientos,
+  transferencias internas, alias y perfil contra el backend real.
+
+Con el backend levantado (`docker compose up -d` en
+`SD--Sistema-Bancario-Simulado-backend/backend`), la app:
+
+1. Prueba `GET /health`; si responde, entra en modo conectado.
+2. Hace login con `POST /usuarios/login` y guarda el token en `localStorage`
+   (`sudameris-token`).
+3. Lista las cuentas con `GET /usuarios/me/cuentas` y los movimientos con
+   `GET /cuentas/:numero/movimientos`.
+4. Transfiere con `POST /transferencias/internas` (resolviendo el alias con
+   `GET /transferencias/resolver-destino`).
+5. Cambia el alias con `PATCH /cuentas/:numero/alias` y el perfil con
+   `PATCH /usuarios/me`.
+6. Abre cuentas nuevas con `POST /usuarios/me/cuentas` (máximo 5 por usuario).
+
+El backend sólo acepta los orígenes configurados en `CORS_ALLOWED_ORIGINS`
+(por ejemplo `http://localhost:5500` para Live Server o `:8930` para el
+servidor estático de pruebas). Si servís el frontend en otro puerto, agregalo
+en el `.env` del backend.
+
+Si el servidor no responde, la app **cae sola al modo demo** y muestra
+"Servidor no disponible · modo demo" en la pantalla de acceso.
+
+### Lo que todavía no está conectado
+
+- **Pago QR**: no hay cuenta de comercio en la base.
+- **Transferencias interbancarias**: el selector de otros bancos queda sólo
+  para el modo demo hasta cargar los bancos en `registro_bancos.json`.
+- **Tarjeta y notificaciones**: se guardan sólo en el navegador.
+
 ## Cómo entrar
 
 Contraseña para todos: `Esmeralda123!`
@@ -42,12 +79,12 @@ todos: sus datos (cédula y celular) alcanzan para dos alias como máximo.
 
 ## Límites de implementación
 
-Esta es una implementación de frontend con modelo bancario local para pruebas.
-Los datos persisten en `localStorage` por navegador, no en CockroachDB. La
-validación de credenciales del cliente no es autenticación segura de
-producción. Las operaciones con otros bancos usan registros locales. La firma
-Ed25519, autorización real, sesiones de servidor, correo y sincronización
-multiusuario requieren backend. Evitar cambios concurrentes entre pestañas.
+En **modo demo** los datos persisten en `localStorage` por navegador, no en
+CockroachDB, y la validación de credenciales del cliente no es autenticación
+segura de producción. En **modo conectado** la sesión, las cuentas y los
+movimientos vienen del backend (CockroachDB), pero la app sigue siendo un
+prototipo: no hay HTTPS, el token se guarda en `localStorage` y las funciones
+marcadas arriba todavía no tienen backend.
 
 Los cambios que necesita el backend para conectar esto son: abrir cuentas
 adicionales, alias único entre bancos, formato del alias y resolución de

@@ -33,6 +33,17 @@
             <div class="auth-brand">
               <strong>SUDAMERIS</strong><span>esta vez, funcional.</span>
             </div>
+            <template v-if="apiStatus==='offline'">
+              <h2>Sin conexión</h2>
+              <p class="offline-msg">
+                No pudimos conectar con los servidores. Probá de nuevo más
+                tarde.
+              </p>
+              <button class="primary full" @click="reintentar">
+                Reintentar
+              </button>
+            </template>
+            <template v-else>
             <h2>
               {{auth==='login'?'Iniciar sesión':auth==='recover'?'Recuperar acceso':'Crear cuenta'}}
             </h2>
@@ -47,7 +58,7 @@
                 <label>Número de documento<input v-model="registration.document" :class="{invalid:fieldErrors.document}" inputmode="numeric" placeholder="Ej. 4567890" autocomplete="off" @input="fieldErrors.document=''" /><small class="field-error" v-if="fieldErrors.document">{{fieldErrors.document}}</small></label>
                 <label>Tipo de cuenta<select v-model="registration.type"><option v-for="t in tiposCuenta" :value="t.value">{{t.label}}</option></select></label>
               </template>
-              <label v-if="auth!=='register'">{{auth==='recover'?'Correo electrónico':'Usuario o cédula'}}<input v-model="credentials.user" :class="{invalid:fieldErrors.user}" :type="auth==='recover'?'email':'text'" :inputmode="auth==='recover'?'email':'text'" :placeholder="auth==='recover'?'nombre@correo.com':'Ej. @maria o 4567890'" autocomplete="username" autocapitalize="none" spellcheck="false" @input="fieldErrors.user='';authError=''" /><small class="field-error" v-if="fieldErrors.user">{{fieldErrors.user}}</small></label>
+              <label v-if="auth!=='register'">{{auth==='recover'?'Correo electrónico':connected?'Usuario (@)':'Usuario o cédula'}}<input v-model="credentials.user" :class="{invalid:fieldErrors.user}" :type="auth==='recover'?'email':'text'" :inputmode="auth==='recover'?'email':'text'" :placeholder="auth==='recover'?'nombre@correo.com':connected?'Ej. @maria':'Ej. @maria o 4567890'" autocomplete="username" autocapitalize="none" spellcheck="false" @input="fieldErrors.user='';authError=''" /><small class="field-error" v-if="fieldErrors.user">{{fieldErrors.user}}</small></label>
               <template v-if="auth!=='recover'">
                 <label>Contraseña
                   <div class="password">
@@ -73,6 +84,7 @@
                 {{auth==='login'?'Creala aquí':'Iniciar sesión'}}
               </button>
             </p>
+            </template>
           </div></template
         >
         <template v-else
@@ -105,9 +117,9 @@
                   {{balanceVisible?money(account.balance):'••••••'}}
                   <small v-if="balanceVisible">Gs.</small>
                 </div>
-                <button class="account-select" @click="modal='accounts'">
-                  Cuenta N.º {{account.number}} <span>⌄</span>
-                </button>
+                <div class="account-select">
+                  Cuenta N.º {{account.number}}
+                </div>
                 <div class="balance-bottom">
                   <span :class="{inactive:account.status!=='ACTIVA'}"
                     >{{tipoLabel(account)}} · {{estadoLabel(account.status)}}</span
@@ -174,7 +186,7 @@
                       class="account-pane"
                       :class="{selected:i===activeAccount}"
                       v-for="(a,i) in accounts"
-                      @click="activeAccount=i"
+                      @click="seleccionarCuenta(i)"
                       :aria-label="tipoLabel(a)+' '+a.number+' '+money(a.balance)+' Gs.'"
                       :aria-pressed="i===activeAccount"
                     >
@@ -192,7 +204,7 @@
                         ><span
                           class="account-status"
                           :class="{inactive:a.status!=='ACTIVA'}"
-                          >{{i===activeAccount?'✓ ':''}}{{estadoLabel(a.status)}}</span
+                          >{{i===activeAccount?'Seleccionada':estadoLabel(a.status)}}</span
                         >
                       </div>
                     </button>
@@ -218,9 +230,9 @@
                   ><label
                     >Banco destino<select v-model="transfer.bank">
                       <option>SUDAMERIS</option>
-                      <option>Banco 2</option>
-                      <option>Banco 3</option>
-                      <option>Banco 4</option>
+                      <option v-if="!connected">Banco 2</option>
+                      <option v-if="!connected">Banco 3</option>
+                      <option v-if="!connected">Banco 4</option>
                     </select></label
                   ><label
                     >Alias o número de cuenta<input
@@ -229,8 +241,8 @@
                       placeholder="Ej. 4567890"
                       @input="transfer.name=''"
                   /></label>
-                  <h3 class="minor-title">Contactos frecuentes</h3>
-                  <div class="contacts">
+                  <h3 class="minor-title" v-if="contacts.length">Contactos frecuentes</h3>
+                  <div class="contacts" v-if="contacts.length">
                     <button
                       type="button"
                       v-for="c in contacts"
@@ -657,23 +669,11 @@
             class="modal"
             role="dialog"
             aria-modal="true"
-            :aria-label="modal==='accounts'?'Elegir cuenta':'Información'"
+            :aria-label="'Información'"
           >
             <button class="close-modal" @click="modal=''" aria-label="Cerrar">
               ×</button
-            ><template v-if="modal==='accounts'"
-              ><h2>Elegí tu cuenta</h2>
-              <button
-                class="account-item"
-                v-for="(a,i) in accounts"
-                @click="activeAccount=i;modal='' "
-              >
-                <span
-                  ><strong>{{tipoLabel(a)}}</strong
-                  ><small>{{a.number}} · {{estadoLabel(a.status)}}</small></span
-                ><strong>{{money(a.balance)}} Gs.</strong>
-              </button></template
-            ><template v-else-if="modal==='password'"
+            ><template v-if="modal==='password'"
               ><h2>Cambiar contraseña</h2>
               <form novalidate @submit.prevent="changePassword">
                 <label>Contraseña actual<input type="password" v-model="passwords.current" :class="{invalid:passwordErrors.current}" autocomplete="current-password" @input="passwordErrors.current=''" /><small class="field-error" v-if="passwordErrors.current">{{passwordErrors.current}}</small></label>
@@ -751,7 +751,9 @@
         </div>
       </main>
     </div>
-    <script src="bank.js?v=4"></script>
-    <script src="app.js?v=4"></script>
+    <script src="config.js?v=1"></script>
+    <script src="api.js?v=1"></script>
+    <script src="bank.js?v=5"></script>
+    <script src="app.js?v=5"></script>
   </body>
 </html>
