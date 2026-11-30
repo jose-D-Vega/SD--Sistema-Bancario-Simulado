@@ -6,9 +6,9 @@
 set -euo pipefail
 
 HOST="${HOST:-http://localhost:8080}"
-BANK_ID="${BANK_ID:-SUDAMERIS}"
+BANK_ID="${BANK_ID:-BCO3}"
 PRIVATE_KEY_PEM="${PRIVATE_KEY_PEM:-privada.pem}"
-BANCO_CUENTA="${BANCO_CUENTA:-SUDAMERIS}"
+BANCO_CUENTA="${BANCO_CUENTA:-BCO3}"
 NUMERO_CUENTA="${NUMERO_CUENTA:?Falta NUMERO_CUENTA (una cuenta real, con PIN asignado)}"
 PIN="${PIN:?Falta PIN}"
 IMPORTE="${IMPORTE:-100000}"

@@ -59,7 +59,7 @@ type Config struct {
 
 func Load() Config {
 	return Config{
-		BancoID:                 getEnv("BANCO_ID", "SUDAMERIS"),
+		BancoID:                 getEnv("BANCO_ID", "BCO3"),
 		Port:                    getEnv("PORT", "8080"),
 		DatabaseURL:             getEnv("DATABASE_URL", ""),
 		PrivateKeyB64:           getEnv("BANCO_PRIVATE_KEY", ""),

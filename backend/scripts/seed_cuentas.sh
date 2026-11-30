@@ -2,11 +2,11 @@
 # Crea un set fijo de cuentas de prueba contra POST /cuentas (endpoint de
 # back office del banco, protegido con ADMIN_API_KEY en vez de firma --
 # ver handlers.RequireAdminKey). Pensado para correr después de
-# "docker compose up" con el volumen vacío, en SUDAMERIS o en BCO_TEST
+# "docker compose up" con el volumen vacío, en BCO3 o en BCO_TEST
 # según el HOST que le pases.
 #
 # Uso:
-#   ADMIN_API_KEY=... ./scripts/seed_cuentas.sh                                  # SUDAMERIS (:8080)
+#   ADMIN_API_KEY=... ./scripts/seed_cuentas.sh                                  # BCO3 (:8080)
 #   ADMIN_API_KEY=... HOST=http://localhost:8091 ./scripts/seed_cuentas.sh       # BCO_TEST (:8091, usar BCO_TEST_ADMIN_API_KEY del .env)
 set -euo pipefail
 

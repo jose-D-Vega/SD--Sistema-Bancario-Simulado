@@ -5,7 +5,7 @@
   "formato_clave_publica": "base64 de los 32 bytes crudos de la clave pública (sin cabecera PEM, sin saltos de línea)",
   "bancos": [
     {
-      "banco_id": "SUDAMERIS",
+      "banco_id": "BCO3",
       "nombre": "Sudameris",
       "url_base": "http://backend:8080",
       "clave_publica": "ZsBaknXrh2+J1UbR3nJAGLEah1YfLwXb6qIklkRo9Lc="
