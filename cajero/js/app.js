@@ -16,7 +16,6 @@
     const drawer = document.getElementById('panel-tarjetas');
     const backdrop = document.getElementById('tarjetas-backdrop');
     const listaTarjetas = document.getElementById('lista-tarjetas-demo');
-    const pinDemo = document.getElementById('demo-pin');
     const botonesLaterales = document.querySelectorAll('.hw-side-btn[data-side]');
 
     let manejadoresLaterales = {};
@@ -33,7 +32,6 @@
         card.addEventListener('click', () => {
           global.ATMState.datos.tarjetaSeleccionadaId = card.dataset.cardId;
           const elegida = global.ATMData.obtenerTarjeta(card.dataset.cardId);
-          if (pinDemo) pinDemo.textContent = elegida.pin;
           const preview = document.getElementById('tarjeta-preview');
           if (preview) {
             preview.className = 'debit-card-preview card-tone-' + elegida.color.replace(' ', '-');
@@ -186,13 +184,17 @@
           return;
         }
 
+        if (nombrePantalla === 'finalizada') {
+          global.ATMState.limpiarPin();
+          global.ATMState.datos.pinOperacion = null;
+        }
+
         global.ATMState.limpiarTemporizadores();
         global.ATMState.datos.pantallaActual = nombrePantalla;
         const enInicio = nombrePantalla === 'bienvenida';
         selectorTarjetas.hidden = !enInicio;
         if (!enInicio) cerrarDrawer();
         const tarjeta = global.ATMData.obtenerTarjeta(global.ATMState.datos.tarjetaSesionId || global.ATMState.datos.tarjetaSeleccionadaId);
-        if (pinDemo) pinDemo.textContent = tarjeta.pin;
 
         this.establecerTitulo(pantalla.titulo || '');
         this.configurarBotonesLaterales({});

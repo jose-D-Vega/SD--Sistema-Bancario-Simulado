@@ -17,7 +17,7 @@
           <div class="info-summary-card">
             <h3>Resumen de la operación</h3>
             <div class="receipt-rows">
-              <div class="receipt-row"><span>Cuenta de origen</span><strong>${cuenta.tipoCuenta} · ${cuenta.numeroEnmascarado}</strong></div>
+              <div class="receipt-row"><span>Cuenta de origen</span><strong>${cuenta.tipo} · ${cuenta.numeroEnmascarado}</strong></div>
               <div class="receipt-row"><span>Moneda</span><strong>${cuenta.moneda}</strong></div>
               <div class="receipt-row"><span>Monto a extraer</span><strong>${app.formatearGuaranies(monto)}</strong></div>
             </div>
@@ -40,12 +40,17 @@
     const confirmar = () => {
       global.ATMState.datos.extraccion.montoConfirmado = monto;
       const tarjeta = global.ATMState.obtenerTarjetaActiva();
-      if (tarjeta.id !== 'sud-ca' && tarjeta.id !== 'sud-cc') {
-        global.ATMState.datos.pinPurpose = 'extraccion';
-        app.irA('pin');
+      if (tarjeta.bancoId === 'BCO3') {
+        if (global.ATMState.datos.pinOperacion) {
+          app.irA('recibo');
+        } else {
+          global.ATMState.datos.pinPurpose = 'login';
+          app.irA('pin');
+        }
         return;
       }
-      app.irA('recibo');
+      global.ATMState.datos.pinPurpose = 'extraccion';
+      app.irA('pin');
     };
     const corregir = () => renderIngresoMonto(contenedor, app, cuenta);
     const cancelar = () => {
@@ -69,7 +74,7 @@
     app.establecerTitulo('Extracción');
     app.actualizarIndicadoresHardware({ tarjeta: 'active', efectivo: '' });
 
-    const montosRapidos = global.ATMData.CONFIG_DEMO.MONTOS_RAPIDOS;
+    const montosRapidos = global.ATMData.CONFIG_ATM.MONTOS_RAPIDOS;
 
     contenedor.innerHTML = `
       <div class="atm-grid-layout">
@@ -91,7 +96,7 @@
         </button>
 
         <div class="atm-center-stage">
-          <span class="simulation-tag" style="margin-bottom: 6px;">${cuenta.tipoCuenta} · ${cuenta.numeroEnmascarado}</span>
+          <span class="simulation-tag" style="margin-bottom: 6px;">${cuenta.tipo} · ${cuenta.numeroEnmascarado}</span>
           <h2 class="extraction-banner">Billetes disponibles</h2>
           <div class="amount-label">Ingrese monto:</div>
 
@@ -164,7 +169,7 @@
     const continuar = () => {
       const raw = global.ATMState.datos.extraccion.montoInput;
       const monto = raw ? parseInt(raw, 10) : 0;
-      const validacion = global.ATMData.validarExtraccion(monto, cuenta.id);
+      const validacion = global.ATMData.validarExtraccion(monto);
 
       if (!validacion.ok) {
         mostrarError(validacion.mensaje);
@@ -231,10 +236,10 @@
         return {};
       }
 
-      global.ATMState.seleccionarCuenta(global.ATMState.obtenerTarjetaActiva().cuentaId);
+      global.ATMState.seleccionarCuenta(global.ATMState.obtenerTarjetaActiva().cuentaNumero);
       global.ATMState.datos.extraccion.montoInput = '';
       global.ATMState.datos.extraccion.montoConfirmado = 0;
-      return renderIngresoMonto(contenedor, app, global.ATMData.obtenerResumenCuenta(global.ATMState.datos.cuentaSeleccionadaId));
+      return renderIngresoMonto(contenedor, app, global.ATMState.datos.cuenta);
     }
   };
 })(window);

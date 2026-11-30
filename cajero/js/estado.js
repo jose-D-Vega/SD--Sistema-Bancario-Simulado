@@ -7,14 +7,20 @@
 
   const estadoInicial = () => ({
     pantallaActual: 'bienvenida',
+    sessionId: 0,
     tarjetaInsertada: false,
     tarjetaSeleccionadaId: 'sud-ca',
     tarjetaSesionId: null,
+    tarjetaVerificadaId: null,
     pinPurpose: 'login',
     autenticado: false,
     pinIngresado: '',
     intentosPinFallidos: 0,
     cuentaSeleccionadaId: null,
+    cuenta: null,
+    efectivoDisponible: 15000000,
+    operacionEnCurso: false,
+    pinOperacion: null,
     extraccion: {
       montoInput: '',
       montoConfirmado: 0,
@@ -76,7 +82,9 @@
     reiniciarSesion() {
       const tarjetaSeleccionadaId = this.datos.tarjetaSeleccionadaId || 'sud-ca';
       this.limpiarTemporizadores();
+      const sessionId = this.datos.sessionId + 1;
       this.datos = estadoInicial();
+      this.datos.sessionId = sessionId;
       this.datos.tarjetaSeleccionadaId = tarjetaSeleccionadaId;
     }
   };
