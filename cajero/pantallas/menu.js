@@ -17,7 +17,7 @@
 
       global.ATMState.limpiarOperacionTemporal();
       global.ATMState.limpiarExtraccion();
-      global.ATMState.seleccionarCuenta(null);
+      global.ATMState.seleccionarCuenta(global.ATMState.obtenerTarjetaActiva().cuentaId);
       app.actualizarIndicadoresHardware({ tarjeta: 'active', efectivo: '' });
 
       const usuario = global.ATMState.datos.nombreUsuario || 'Cliente';

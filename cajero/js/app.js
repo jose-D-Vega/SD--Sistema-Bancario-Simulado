@@ -12,10 +12,66 @@
     const relojEl = document.getElementById('atm-reloj');
     const slotTarjeta = document.getElementById('hw-card-slot');
     const slotEfectivo = document.getElementById('hw-cash-slot');
+    const selectorTarjetas = document.getElementById('btn-selector-tarjetas');
+    const drawer = document.getElementById('panel-tarjetas');
+    const backdrop = document.getElementById('tarjetas-backdrop');
+    const listaTarjetas = document.getElementById('lista-tarjetas-demo');
+    const pinDemo = document.getElementById('demo-pin');
     const botonesLaterales = document.querySelectorAll('.hw-side-btn[data-side]');
 
     let manejadoresLaterales = {};
     let controladorPantallaActual = {};
+
+    const cerrarDrawer = () => { drawer.hidden = true; backdrop.hidden = true; };
+    const abrirDrawer = () => {
+      if (global.ATMState.datos.pantallaActual !== 'bienvenida') return;
+      listaTarjetas.innerHTML = global.ATMData.obtenerTarjetas().map((t) => `
+        <button type="button" class="demo-bank-card card-tone-${t.color.replace(' ', '-')} ${t.id === global.ATMState.datos.tarjetaSeleccionadaId ? 'is-selected' : ''}" draggable="true" data-card-id="${t.id}" aria-label="Seleccionar ${t.emisor}, ${t.tipoCuenta}">
+          <span class="demo-card-bank">${t.banco}<small>DÉBITO</small></span><span class="demo-card-chip"></span><span class="demo-card-number">${t.numero}</span><span class="demo-card-holder">${t.titular}</span><span class="demo-card-bottom"><span>${t.tipoCuenta}</span><strong>${t.ultimos4}</strong></span>
+        </button>`).join('');
+      listaTarjetas.querySelectorAll('[data-card-id]').forEach((card) => {
+        card.addEventListener('click', () => {
+          global.ATMState.datos.tarjetaSeleccionadaId = card.dataset.cardId;
+          const elegida = global.ATMData.obtenerTarjeta(card.dataset.cardId);
+          if (pinDemo) pinDemo.textContent = elegida.pin;
+          const preview = document.getElementById('tarjeta-preview');
+          if (preview) {
+            preview.className = 'debit-card-preview card-tone-' + elegida.color.replace(' ', '-');
+            preview.querySelector('.debit-card-top span').textContent = elegida.banco;
+            preview.querySelector('#preview-num').textContent = elegida.numero;
+            preview.querySelector('#preview-holder').textContent = elegida.titular;
+            preview.querySelector('#preview-type').textContent = elegida.tipoCuenta;
+            const detail = document.getElementById('welcome-card-detail');
+            if (detail) detail.textContent = elegida.emisor + ' · ' + elegida.tipoCuenta;
+          }
+          abrirDrawer();
+        });
+        card.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', card.dataset.cardId); e.dataTransfer.effectAllowed = 'copy'; });
+      });
+      drawer.hidden = false; backdrop.hidden = false;
+    };
+    selectorTarjetas.addEventListener('click', abrirDrawer);
+    document.getElementById('btn-cerrar-tarjetas').addEventListener('click', cerrarDrawer);
+    backdrop.addEventListener('click', cerrarDrawer);
+    backdrop.addEventListener('dragover', (e) => {
+      const area = document.querySelector('.card-insert-visual');
+      if (!area) return;
+      const r = area.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { e.preventDefault(); area.classList.add('is-drop-ready'); }
+    });
+    backdrop.addEventListener('drop', (e) => {
+      const area = document.querySelector('.card-insert-visual');
+      if (!area) return;
+      const r = area.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+      e.preventDefault();
+      const id = e.dataTransfer.getData('text/plain');
+      if (!global.ATMData.obtenerTarjetas().some(t => t.id === id)) return;
+      global.ATMState.datos.tarjetaSeleccionadaId = id;
+      cerrarDrawer();
+      app.irA('bienvenida');
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden) cerrarDrawer(); });
 
     const actualizarReloj = () => {
       if (!relojEl) return;
@@ -132,6 +188,11 @@
 
         global.ATMState.limpiarTemporizadores();
         global.ATMState.datos.pantallaActual = nombrePantalla;
+        const enInicio = nombrePantalla === 'bienvenida';
+        selectorTarjetas.hidden = !enInicio;
+        if (!enInicio) cerrarDrawer();
+        const tarjeta = global.ATMData.obtenerTarjeta(global.ATMState.datos.tarjetaSesionId || global.ATMState.datos.tarjetaSeleccionadaId);
+        if (pinDemo) pinDemo.textContent = tarjeta.pin;
 
         this.establecerTitulo(pantalla.titulo || '');
         this.configurarBotonesLaterales({});

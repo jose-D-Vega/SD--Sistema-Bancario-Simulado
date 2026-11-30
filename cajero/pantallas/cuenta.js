@@ -76,7 +76,7 @@
           <div class="account-card">
             <div class="account-balance-highlight">
               <span>Saldo disponible</span>
-              <strong>${app.formatearGuaranies(cuenta.saldoDisponible)}</strong>
+              <strong>${cuenta.saldoDisponible == null ? 'Saldo no disponible' : app.formatearGuaranies(cuenta.saldoDisponible)}</strong>
             </div>
 
             <div class="receipt-rows">
@@ -96,22 +96,15 @@
           </div>
         </div>
 
-        <button type="button" class="atm-btn atm-btn--left slot-L4" id="btn-csp-otra">
-          <span class="atm-btn-arrow" aria-hidden="true">◀</span>
-          <span>Consultar otra cuenta</span>
-        </button>
         <button type="button" class="atm-btn atm-btn--secondary atm-btn--right slot-R4" id="btn-csp-volver">
           <span>Volver al menú</span>
         </button>
       </div>
     `;
 
-    const otraConsulta = () => app.irA('cuenta');
     const volverMenu = () => app.irA('menu');
-
-    contenedor.querySelector('#btn-csp-otra').addEventListener('click', otraConsulta);
     contenedor.querySelector('#btn-csp-volver').addEventListener('click', volverMenu);
-    app.configurarBotonesLaterales({ L4: otraConsulta, R4: volverMenu });
+    app.configurarBotonesLaterales({ R4: volverMenu });
   }
 
   function renderResultadoImpreso(contenedor, app, cuentaId) {
@@ -142,7 +135,7 @@
           { etiqueta: 'Operación', valor: 'Consulta de saldo' },
           { etiqueta: 'Tipo de cuenta', valor: op.tipoCuenta },
           { etiqueta: 'Cuenta', valor: op.cuenta },
-          { etiqueta: 'Saldo disponible', valor: app.formatearGuaranies(op.saldoDisponible) }
+          ...(op.saldoDisponible == null ? [{ etiqueta: 'Saldo', valor: 'No disponible' }] : [{ etiqueta: 'Saldo disponible', valor: app.formatearGuaranies(op.saldoDisponible) }])
         ]
       })
     });
@@ -157,14 +150,10 @@
         return {};
       }
 
-      return global.ATMCommon.renderSeleccionCuenta(contenedor, app, {
-        titulo: 'Consulta de saldo',
-        mensaje: 'Seleccioná la cuenta que deseás consultar',
-        mostrarSaldo: false,
-        etiquetaVolver: 'Volver al menú',
-        alElegir: (cuenta) => renderElegirMedio(contenedor, app, cuenta),
-        alCancelar: () => app.irA('menu')
-      });
+      const cuenta = global.ATMData.obtenerCuentaDeTarjeta(global.ATMState.obtenerTarjetaActiva().id);
+      global.ATMState.seleccionarCuenta(cuenta.id);
+      renderElegirMedio(contenedor, app, cuenta);
+      return {};
     }
   };
 })(window);

@@ -39,11 +39,18 @@
 
     const confirmar = () => {
       global.ATMState.datos.extraccion.montoConfirmado = monto;
+      const tarjeta = global.ATMState.obtenerTarjetaActiva();
+      if (tarjeta.id !== 'sud-ca' && tarjeta.id !== 'sud-cc') {
+        global.ATMState.datos.pinPurpose = 'extraccion';
+        app.irA('pin');
+        return;
+      }
       app.irA('recibo');
     };
     const corregir = () => renderIngresoMonto(contenedor, app, cuenta);
     const cancelar = () => {
       global.ATMState.limpiarExtraccion();
+      global.ATMState.datos.pinPurpose = 'login';
       app.irA('menu');
     };
 
@@ -164,6 +171,7 @@
         return;
       }
 
+      global.ATMState.datos.extraccion.montoInput = String(monto);
       renderConfirmacionExtraccion(contenedor, app, cuenta, monto);
     };
 
@@ -223,40 +231,10 @@
         return {};
       }
 
-      const cuentaYaElegida = global.ATMState.datos.cuentaSeleccionadaId;
-      if (cuentaYaElegida && global.ATMState.datos.extraccion.montoConfirmado > 0) {
-        const cta = global.ATMData.obtenerResumenCuenta(cuentaYaElegida);
-        global.ATMState.datos.extraccion.montoConfirmado = 0;
-        return renderIngresoMonto(contenedor, app, cta);
-      }
-
+      global.ATMState.seleccionarCuenta(global.ATMState.obtenerTarjetaActiva().cuentaId);
       global.ATMState.datos.extraccion.montoInput = '';
       global.ATMState.datos.extraccion.montoConfirmado = 0;
-
-      let controladorActual = {};
-      const resSeleccion = global.ATMCommon.renderSeleccionCuenta(contenedor, app, {
-        titulo: 'Extracción',
-        mensaje: 'Seleccioná la cuenta de origen',
-        mostrarSaldo: false,
-        etiquetaVolver: 'Cancelar',
-        alElegir: (cuenta) => {
-          controladorActual = renderIngresoMonto(contenedor, app, cuenta) || {};
-        },
-        alCancelar: () => {
-          global.ATMState.limpiarExtraccion();
-          app.irA('menu');
-        }
-      });
-
-      return {
-        onKeyDown(e) {
-          if (controladorActual && typeof controladorActual.onKeyDown === 'function') {
-            controladorActual.onKeyDown(e);
-          } else if (resSeleccion && typeof resSeleccion.onKeyDown === 'function') {
-            resSeleccion.onKeyDown(e);
-          }
-        }
-      };
+      return renderIngresoMonto(contenedor, app, global.ATMData.obtenerResumenCuenta(global.ATMState.datos.cuentaSeleccionadaId));
     }
   };
 })(window);

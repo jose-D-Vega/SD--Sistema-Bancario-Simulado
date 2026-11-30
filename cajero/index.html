@@ -83,8 +83,8 @@
           </div>
         </div>
 
-        <div class="demo-pill">
-          <span>Simulación · PIN de prueba: <strong>1234</strong></span>
+        <div class="demo-pill" id="demo-pin-pill">
+          <span>Simulación · PIN de prueba: <strong id="demo-pin">1234</strong></span>
         </div>
 
         <div class="hw-slot" id="hw-cash-slot">
@@ -97,6 +97,16 @@
       </footer>
     </main>
   </div>
+
+  <button type="button" class="card-selector-trigger" id="btn-selector-tarjetas" aria-haspopup="dialog" aria-controls="panel-tarjetas">
+    <span aria-hidden="true">▣</span> Tarjetas
+  </button>
+  <div class="drawer-backdrop" id="tarjetas-backdrop" hidden></div>
+  <aside class="cards-drawer" id="panel-tarjetas" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div class="drawer-heading"><div><span class="drawer-kicker">SIMULACIÓN</span><h2 id="drawer-title">Tarjetas de débito</h2></div><button type="button" class="drawer-close" id="btn-cerrar-tarjetas" aria-label="Cerrar selector">×</button></div>
+    <p class="drawer-copy">Elegí una tarjeta o arrastrala hasta el lector del cajero.</p>
+    <div id="lista-tarjetas-demo" class="demo-cards-list"></div>
+  </aside>
 
   <!-- Scripts en orden modular para compatibilidad directa con file:// y Live Server -->
   <script defer src="js/estado.js"></script>

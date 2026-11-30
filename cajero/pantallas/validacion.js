@@ -31,6 +31,7 @@
 
       const msgEl = contenedor.querySelector('#validacion-mensaje');
       const subEl = contenedor.querySelector('#validacion-submensaje');
+      const tarjeta = global.ATMState.obtenerTarjetaActiva();
 
       global.ATMState.registrarTimeout(() => {
         msgEl.textContent = 'Por favor, espere que el chip sea validado antes de retirar su tarjeta.';
@@ -38,7 +39,15 @@
       }, 1300);
 
       global.ATMState.registrarTimeout(() => {
-        app.irA('pin');
+        if (tarjeta.id !== 'sud-ca' && tarjeta.id !== 'sud-cc') {
+          global.ATMState.datos.autenticado = true;
+          global.ATMState.datos.nombreUsuario = 'Cliente ' + tarjeta.emisor;
+          global.ATMState.seleccionarCuenta(tarjeta.cuentaId);
+          app.irA('menu');
+        } else {
+          global.ATMState.datos.pinPurpose = 'login';
+          app.irA('pin');
+        }
       }, 3300);
 
       return {};

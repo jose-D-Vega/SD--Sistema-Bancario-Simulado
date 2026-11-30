@@ -19,7 +19,7 @@
           <div class="receipt-row"><span>Cuenta</span><strong>${op.tipoCuenta} · ${op.cuenta}</strong></div>
           <div class="receipt-row"><span>Operación</span><strong>Extracción ATM</strong></div>
           <div class="receipt-row"><span>Monto extraído</span><strong>${app.formatearGuaranies(op.montoExtraido)}</strong></div>
-          <div class="receipt-row"><span>Saldo disponible</span><strong>${app.formatearGuaranies(op.saldoRestante)}</strong></div>
+          ${op.saldoRestante == null ? '<div class="receipt-row"><span>Saldo</span><strong>No disponible</strong></div>' : `<div class="receipt-row"><span>Saldo disponible</span><strong>${app.formatearGuaranies(op.saldoRestante)}</strong></div>`}
         </div>
       </div>
     `;

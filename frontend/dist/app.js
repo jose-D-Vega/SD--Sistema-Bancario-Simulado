@@ -20,6 +20,11 @@ const paths = {
 const app = createApp({
   setup() {
     const Bank = EsmeraldaBank;
+    const Api = globalThis.SudamerisApi || null;
+    // `connected` se activa sólo si hay configuración de API y el servidor
+    // responde /health. Si no, la app funciona como demo local.
+    const connected = ref(false);
+    const apiStatus = ref(Api && Api.enabled ? "checking" : "off");
     if (new URLSearchParams(location.search).get("restablecer") === "1") {
       localStorage.removeItem("esmeralda-banca-v2");
       history.replaceState(null, "", location.pathname);
@@ -76,6 +81,7 @@ const app = createApp({
     const passwordHasWhitespace = (value) => /\s/.test(value);
     const logged = ref(false),
       page = ref("inicio"),
+      termsFrom = ref("inicio"),
       auth = ref("login"),
       credentials = ref({ user: "", password: "" }),
       registration = ref({
@@ -124,6 +130,94 @@ const app = createApp({
           .join(""),
       ),
       firstName = computed(() => profile.value.name.split(" ")[0]);
+    // -----------------------------------------------------------------
+    // Modo conectado: usuario y cuentas vienen del backend.
+    // -----------------------------------------------------------------
+    const mapCuenta = (c) => ({
+      type: c.tipo,
+      number: c.numero_cuenta,
+      balance: Number(c.saldo),
+      status: c.estado,
+      alias: c.alias || null,
+      spent: 0,
+      spentDate: "",
+    });
+    const mapUsuario = (u, cuentas) => ({
+      id: u.id,
+      username: u.username,
+      profile: {
+        name: u.nombre,
+        document: u.documento,
+        email: u.email || "",
+        phone: u.telefono || "",
+      },
+      accounts: (cuentas || []).map(mapCuenta),
+      transactions: [],
+      settings: { notifications: true },
+      cardFrozen: false,
+      passwordHash: "",
+    });
+    const aplicarSesion = (usuario, cuentas) => {
+      const actual = accounts.value[activeAccount.value]
+        ? accounts.value[activeAccount.value].number
+        : null;
+      const user = mapUsuario(usuario, cuentas);
+      db.users.splice(0, db.users.length, user);
+      db.external.splice(0, db.external.length);
+      db.operations = {};
+      currentUser.value = user;
+      const idx = actual
+        ? user.accounts.findIndex((a) => a.number === actual)
+        : -1;
+      activeAccount.value = idx >= 0 ? idx : 0;
+    };
+    const cargarMovimientos = async () => {
+      if (!connected.value) return;
+      const cuenta = account.value;
+      if (!cuenta) return;
+      const r = await Api.movimientos(cuenta.number);
+      currentUser.value.transactions = (r.movimientos || []).map((m) => {
+        const saliente = m.direccion === "SALIENTE";
+        const contraparte = saliente
+          ? m.numero_cuenta_destino
+          : m.numero_cuenta_origen;
+        return {
+          id:
+            "ESM-" +
+            String(m.id).replace(/-/g, "").slice(0, 8).toUpperCase(),
+          title:
+            (saliente ? "Envío a" : "Recibido de") +
+            " ···" +
+            String(contraparte || "").slice(-4),
+          amount: saliente ? -Number(m.importe) : Number(m.importe),
+          category:
+            m.concepto ||
+            (m.tipo === "TRANSFERENCIA_INTERNA"
+              ? "Transferencia interna"
+              : "Operación"),
+          date: new Date(m.creado_en).toLocaleString("es-PY", {
+            timeZone: "America/Asuncion",
+            day: "2-digit",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          status:
+            m.estado === "COMPLETADA"
+              ? "Completada"
+              : m.estado === "PENDIENTE"
+                ? "Pendiente"
+                : "Rechazada",
+          account: activeAccount.value,
+        };
+      });
+    };
+    const refrescar = async () => {
+      if (!connected.value) return;
+      const [usuario, cuentas] = await Promise.all([Api.me(), Api.cuentas()]);
+      aplicarSesion(usuario, cuentas);
+      await cargarMovimientos();
+    };
     const money = (n) =>
       new Intl.NumberFormat("es-PY", { maximumFractionDigits: 0 }).format(n);
     // El backend guarda los códigos (CUENTA_CORRIENTE, ACTIVA); la app los
@@ -136,6 +230,7 @@ const app = createApp({
       label,
     }));
     const persist = () => {
+      if (connected.value) return; // con sesión del servidor manda la API
       try {
         localStorage.setItem("esmeralda-banca-v2", JSON.stringify(db));
       } catch {
@@ -147,6 +242,34 @@ const app = createApp({
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => (toast.value = ""), 3500);
     };
+    // Cambiar de cuenta tiene que ser deliberado: avisamos cuál quedó activa.
+    const seleccionarCuenta = (index) => {
+      if (index === activeAccount.value) return;
+      activeAccount.value = index;
+      const cuenta = accounts.value[index];
+      if (cuenta)
+        notify("Cuenta ••••" + cuenta.number.slice(-4) + " seleccionada");
+    };
+    // El texto legal vive en terminos.md; se carga al abrir la página.
+    const terminosParrafos = ref([]);
+    let terminosCargados = false;
+    const cargarTerminos = async () => {
+      if (terminosCargados) return;
+      try {
+        const res = await fetch("terminos.md", { cache: "no-cache" });
+        if (!res.ok) throw new Error();
+        const texto = await res.text();
+        terminosParrafos.value = texto
+          .split(/\r?\n\s*\r?\n/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+        terminosCargados = true;
+      } catch {
+        terminosParrafos.value = [
+          "No pudimos cargar los términos y condiciones. Probá de nuevo más tarde.",
+        ];
+      }
+    };
     const go = (p) => {
       if (p === "perfil") {
         profileErrors.value = {};
@@ -156,6 +279,17 @@ const app = createApp({
         aliasTarget.value = -1;
       }
       page.value = p;
+      window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    // Términos y condiciones: se abren desde el registro, sin cerrar sesión.
+    const abrirTerminos = () => {
+      termsFrom.value = page.value;
+      page.value = "terminos";
+      cargarTerminos();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    const cerrarTerminos = () => {
+      page.value = termsFrom.value || "inicio";
       window.scrollTo({ top: 0, behavior: "instant" });
     };
     const resetSession = () => {
@@ -182,7 +316,13 @@ const app = createApp({
       paymentError.value = "";
       balanceVisible.value = true;
     };
-    const logout = () => {
+    const logout = async () => {
+      if (connected.value && Api && Api.token()) {
+        try {
+          await Api.logout();
+        } catch {}
+        Api.setToken("");
+      }
       logged.value = false;
       modal.value = "";
       auth.value = "login";
@@ -212,6 +352,10 @@ const app = createApp({
     };
     const authenticate = async () => {
       authError.value = "";
+      if (apiStatus.value === "checking") {
+        authError.value = "Conectando con el servidor… esperá un segundo.";
+        return;
+      }
       if (busy.value) return;
       const password = credentials.value.password,
         errors = {};
@@ -238,7 +382,7 @@ const app = createApp({
         else if (!Bank.USERNAME_RE.test(id))
           errors.username =
             "Usá de 3 a 30 caracteres: minúsculas, números, punto, guion o guion bajo.";
-        else if (!Bank.usernameDisponible(db, id))
+        else if (!connected.value && !Bank.usernameDisponible(db, id))
           errors.username = "Ese usuario (@) ya está en uso.";
       } else if (!id) errors.user = "Ingresá tu usuario (@) o tu cédula.";
       if (!password) errors.password = "Ingresá tu contraseña.";
@@ -250,7 +394,7 @@ const app = createApp({
         if (!documento) errors.document = "Ingresá tu número de documento.";
         else if (!DOCUMENT_PATTERN.test(documento))
           errors.document = "Ingresá un documento de 5 a 12 dígitos.";
-        else if (db.users.some((u) => u.profile.document === documento))
+        else if (!connected.value && db.users.some((u) => u.profile.document === documento))
           errors.document = "Ya existe una cuenta con ese documento.";
         if (!reg.confirm) errors.confirm = "Repetí tu contraseña.";
         else if (!errors.password && password !== reg.confirm)
@@ -262,6 +406,44 @@ const app = createApp({
       if (Object.keys(errors).length) return;
       busy.value = true;
       try {
+        if (connected.value) {
+          if (registering) {
+            const r = await Api.registro({
+              username: id,
+              documento: (reg.document || "").trim(),
+              nombre: reg.name.trim(),
+              password,
+              tipo_cuenta_inicial: reg.type,
+            });
+            Api.setToken(r.token);
+            resetSession();
+            aplicarSesion(r.usuario, r.cuenta ? [r.cuenta] : []);
+          } else {
+            const r = await Api.login(id, password);
+            Api.setToken(r.token);
+            const cuentas = await Api.cuentas();
+            resetSession();
+            aplicarSesion(r.usuario, cuentas);
+          }
+          credentials.value = { user: "", password: "" };
+          registration.value = {
+            name: "",
+            username: "",
+            confirm: "",
+            document: "",
+            type: Bank.TIPO.AHORRO,
+            accepted: false,
+          };
+          usernameEdited.value = false;
+          logged.value = true;
+          go(registering ? "alias" : "inicio");
+          if (registering) {
+            notify("Cuenta creada. Elegí tu alias.");
+            abrirAlias(0);
+          }
+          await cargarMovimientos();
+          return;
+        }
         if (registering) {
           const user = {
             id: crypto.randomUUID(),
@@ -326,23 +508,99 @@ const app = createApp({
       paymentKind.value = "transfer";
       go("enviar");
     };
-    const advanceTransfer = () => {
+    const registrarAviso = (t, amount) => {
+      if (!settings.value.notifications) return;
+      notices.value.unshift({
+        title:
+          t.status === "Pendiente"
+            ? "Envío pendiente de confirmación"
+            : "Tu envío se completó",
+        text: "Envío de " + money(amount) + " Gs. a " + t.title,
+        date: "Ahora",
+      });
+      unread.value = true;
+    };
+    const advanceTransfer = async () => {
       transferError.value = "";
       if (busy.value) return;
+      const texto = String(transfer.value.destination || "").trim();
+      const amount = Number(transfer.value.amount);
       try {
+        if (texto.startsWith("@"))
+          throw Error(
+            "El usuario (@) sirve para identificarte dentro de la app, no para transferir. Usá el alias o el número de cuenta.",
+          );
+
+        if (connected.value) {
+          if (transferStep.value === 1) {
+            busy.value = true;
+            const destino = await Api.resolverDestino(
+              transfer.value.bank,
+              texto,
+            );
+            if (!destino.activa)
+              throw Error("La cuenta de destino está inactiva.");
+            transfer.value.name = destino.titular;
+            transfer.value.numeroDestino = destino.numero_cuenta;
+            transferStep.value = 2;
+            return;
+          }
+          if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 10000000)
+            throw Error("Ingresá un importe entero entre 1 y 10.000.000 Gs.");
+          if (amount > account.value.balance)
+            throw Error("Tu saldo disponible no alcanza para este envío.");
+          if (transferStep.value === 2) {
+            transferStep.value = 3;
+            return;
+          }
+          busy.value = true;
+          const op = await Api.transferirInterna({
+            numero_cuenta_origen: account.value.number,
+            numero_cuenta_destino: transfer.value.numeroDestino,
+            importe: amount,
+            idempotency_key: crypto.randomUUID(),
+            concepto: transfer.value.concept || "",
+          });
+          await refrescar();
+          const t = {
+            id:
+              "ESM-" +
+              String(op.id).replace(/-/g, "").slice(0, 8).toUpperCase(),
+            title: transfer.value.name,
+            amount: -amount,
+            category: transfer.value.concept || "Transferencia enviada",
+            date: new Date(op.creado_en).toLocaleString("es-PY", {
+              timeZone: "America/Asuncion",
+              day: "2-digit",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            status:
+              op.estado === "COMPLETADA"
+                ? "Completada"
+                : op.estado === "PENDIENTE"
+                  ? "Pendiente"
+                  : "Rechazada",
+            account: activeAccount.value,
+          };
+          registrarAviso(t, amount);
+          openReceipt(t);
+          return;
+        }
+
         const dest = Bank.validateDestination(
           db,
           currentUser.value,
           activeAccount.value,
           transfer.value.bank,
-          transfer.value.destination,
+          texto,
         );
         transfer.value.name = dest.name;
         if (transferStep.value === 1) {
           transferStep.value = 2;
           return;
         }
-        const amount = Number(transfer.value.amount);
         if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 10000000)
           throw Error("Ingresá un importe entero entre 1 y 10.000.000 Gs.");
         if (amount > account.value.balance)
@@ -361,17 +619,7 @@ const app = createApp({
           crypto.randomUUID(),
         );
         persist();
-        if (settings.value.notifications) {
-          notices.value.unshift({
-            title:
-              t.status === "Pendiente"
-                ? "Envío pendiente de confirmación"
-                : "Tu envío se completó",
-            text: "Envío de " + money(amount) + " Gs. a " + t.title,
-            date: "Ahora",
-          });
-          unread.value = true;
-        }
+        registrarAviso(t, amount);
         openReceipt(t);
       } catch (e) {
         transferError.value = e.message;
@@ -502,8 +750,22 @@ const app = createApp({
       modal.value = "";
       aliasError.value = "";
     };
-    const guardarAlias = () => {
+    const guardarAlias = async () => {
       try {
+        if (connected.value) {
+          const cuenta = currentUser.value.accounts[aliasTarget.value];
+          const valor = Bank.normalizarAlias(aliasChoice.value);
+          const opcion = aliasOptions.value.find((o) => o.value === valor);
+          if (!opcion)
+            throw Error("El alias tiene que ser tu cédula o tu celular.");
+          if (opcion.taken)
+            throw Error("Ese alias ya está en uso en " + opcion.by + ".");
+          const actualizada = await Api.cambiarAlias(cuenta.number, valor);
+          cuenta.alias = actualizada.alias || valor;
+          modal.value = "";
+          notify("Alias actualizado: " + Bank.formatearAlias(cuenta.alias));
+          return;
+        }
         const valor = Bank.setAlias(
           db,
           currentUser.value,
@@ -525,8 +787,20 @@ const app = createApp({
       nuevaCuentaError.value = "";
       modal.value = "nueva-cuenta";
     };
-    const crearCuenta = () => {
+    const crearCuenta = async () => {
       try {
+        if (connected.value) {
+          const cuenta = await Api.crearCuenta(nuevaCuenta.value.type);
+          await refrescar();
+          const index = currentUser.value.accounts.findIndex(
+            (a) => a.number === cuenta.numero_cuenta,
+          );
+          activeAccount.value = index >= 0 ? index : 0;
+          modal.value = "";
+          notify("Cuenta abierta. Elegí su alias.");
+          abrirAlias(activeAccount.value);
+          return;
+        }
         const { index } = Bank.openAccount(
           db,
           currentUser.value,
@@ -541,7 +815,7 @@ const app = createApp({
         nuevaCuentaError.value = e.message;
       }
     };
-    const saveProfile = () => {
+    const saveProfile = async () => {
       const p = profile.value,
         errors = {};
       p.name = p.name.trim();
@@ -554,6 +828,22 @@ const app = createApp({
         errors.phone = "Ingresá un celular válido.";
       profileErrors.value = errors;
       if (Object.keys(errors).length) return;
+      if (connected.value) {
+        try {
+          const u = await Api.actualizarPerfil({
+            nombre: p.name,
+            email: p.email,
+            telefono: p.phone,
+          });
+          p.name = u.nombre;
+          p.email = u.email || "";
+          p.phone = u.telefono || "";
+          notify("Perfil actualizado");
+        } catch (e) {
+          notify(e.message);
+        }
+        return;
+      }
       persist();
       notify("Perfil actualizado");
     };
@@ -568,12 +858,25 @@ const app = createApp({
       else if (p.next && p.next !== p.confirm)
         errors.confirm = "Las contraseñas no coinciden.";
       if (
+        !connected.value &&
         !errors.current &&
         (await digest(p.current)) !== currentUser.value.passwordHash
       )
         errors.current = "La contraseña actual no coincide.";
       passwordErrors.value = errors;
       if (Object.keys(errors).length) return;
+      if (connected.value) {
+        try {
+          await Api.cambiarPassword({ actual: p.current, nueva: p.next });
+          passwords.value = { current: "", next: "", confirm: "" };
+          modal.value = "";
+          notify("Contraseña actualizada. Iniciá sesión de nuevo.");
+          logout();
+        } catch (e) {
+          passwordErrors.value.current = e.message;
+        }
+        return;
+      }
       currentUser.value.passwordHash = await digest(p.next);
       persist();
       passwords.value = { current: "", next: "", confirm: "" };
@@ -607,7 +910,8 @@ const app = createApp({
       }
       return lista;
     });
-    const menu = [
+    const menu = computed(() => {
+      const items = [
       { title: "Pagar QR", subtitle: "", icon: "qr", page: "qr" },
       {
         title: "Mis tarjetas",
@@ -645,7 +949,10 @@ const app = createApp({
         icon: "help",
         page: "ayuda",
       },
-    ];
+      ];
+      // El pago con QR todavía no tiene backend.
+      return connected.value ? items.filter((m) => m.page !== "qr") : items;
+    });
     const notices = ref([]);
     const faqs = [
       {
@@ -708,9 +1015,43 @@ const app = createApp({
           if (code.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1Z`;
       return d;
     });
+    // Si hay API configurada, se prueba /health y se restaura la sesión
+    // guardada. Si el servidor no responde, la app queda en modo demo.
+    const boot = async () => {
+      if (!Api || !Api.enabled) return;
+      try {
+        await Api.health();
+      } catch {
+        apiStatus.value = "offline";
+        return;
+      }
+      connected.value = true;
+      apiStatus.value = "online";
+      if (!Api.token()) return;
+      try {
+        const [usuario, cuentas] = await Promise.all([Api.me(), Api.cuentas()]);
+        aplicarSesion(usuario, cuentas);
+        logged.value = true;
+        page.value = "inicio";
+        await cargarMovimientos();
+      } catch {
+        Api.setToken("");
+      }
+    };
+    Vue.watch(activeAccount, () => {
+      if (connected.value && logged.value) cargarMovimientos();
+    });
+    const reintentar = () => {
+      apiStatus.value = "checking";
+      boot();
+    };
+    boot();
     return {
       accountAlias,
       aliasRaw,
+      connected,
+      apiStatus,
+      reintentar,
       profile,
       username,
       accounts,
@@ -760,6 +1101,10 @@ const app = createApp({
       tipoLabel,
       estadoLabel,
       formatearAlias,
+      seleccionarCuenta,
+      abrirTerminos,
+      cerrarTerminos,
+      terminosParrafos,
       usernameEdited,
       sugerirUsuario,
       account,
