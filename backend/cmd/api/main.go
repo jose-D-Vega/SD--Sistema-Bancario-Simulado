@@ -93,6 +93,7 @@ func main() {
 	router.PATCH("/usuarios/me", handlers.RequireSesion(dbConn), handlers.ActualizarMiPerfil(dbConn))
 	router.PATCH("/usuarios/me/password", handlers.RequireSesion(dbConn), handlers.CambiarMiPassword(dbConn))
 	router.GET("/usuarios/me/cuentas", handlers.RequireSesion(dbConn), handlers.ListarMisCuentas(dbConn, cfg.BancoID))
+	router.POST("/usuarios/me/cuentas", handlers.RequireSesion(dbConn), handlers.CrearMiCuenta(dbConn, cfg.BancoID))
 	router.PATCH("/cuentas/:numero_cuenta/alias", handlers.RequireSesion(dbConn), handlers.CambiarAliasCuenta(dbConn, cfg.BancoID))
 	router.GET("/cuentas/:numero_cuenta/movimientos", handlers.RequireSesion(dbConn), handlers.ListarMovimientos(dbConn, cfg.BancoID))
 

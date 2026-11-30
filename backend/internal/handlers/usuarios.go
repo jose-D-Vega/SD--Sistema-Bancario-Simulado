@@ -346,6 +346,75 @@ func ListarMisCuentas(dbConn *sqlx.DB, bancoID string) gin.HandlerFunc {
 	}
 }
 
+type crearMiCuentaRequest struct {
+	Tipo string `json:"tipo" binding:"required"`
+}
+
+const maxCuentasPorUsuario = 5
+
+// CrearMiCuenta implementa POST /usuarios/me/cuentas (requiere sesión):
+// abre una cuenta adicional para el usuario logueado. El número lo genera el
+// servidor (el cliente no lo manda) y el titular sale del perfil.
+func CrearMiCuenta(dbConn *sqlx.DB, bancoID string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		usuarioID := c.GetString("usuarioID")
+
+		var req crearMiCuentaRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		tipo := strings.ToUpper(strings.TrimSpace(req.Tipo))
+		if tipo != models.TipoCuentaCorriente && tipo != models.TipoCajaAhorro {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "tipo inválido: usá CUENTA_CORRIENTE o CAJA_AHORRO"})
+			return
+		}
+
+		var total int
+		if err := dbConn.Get(&total, `
+			SELECT count(*) FROM cuentas WHERE banco_id = $1 AND usuario_id = $2
+		`, bancoID, usuarioID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "error contando las cuentas"})
+			return
+		}
+		if total >= maxCuentasPorUsuario {
+			c.JSON(http.StatusConflict, gin.H{"error": "llegaste al máximo de 5 cuentas"})
+			return
+		}
+
+		var usuario models.Usuario
+		if err := dbConn.Get(&usuario, `SELECT * FROM usuarios WHERE id = $1`, usuarioID); err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "usuario no encontrado"})
+			return
+		}
+
+		var cuenta models.Cuenta
+		var err error
+		for intento := 0; intento < 5; intento++ {
+			numeroCuenta := generarNumeroCuenta()
+			err = dbConn.Get(&cuenta, `
+				INSERT INTO cuentas (banco_id, numero_cuenta, titular, usuario_id, tipo)
+				VALUES ($1, $2, $3, $4, $5)
+				RETURNING *
+			`, bancoID, numeroCuenta, usuario.Nombre, usuario.ID, tipo)
+			if err == nil {
+				break
+			}
+			var pgErr *pgconn.PgError
+			if !(errors.As(err, &pgErr) && pgErr.Code == "23505") {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "error creando la cuenta"})
+				return
+			}
+		}
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "no se pudo generar un número de cuenta disponible, reintentá"})
+			return
+		}
+
+		c.JSON(http.StatusCreated, cuenta)
+	}
+}
+
 type cambiarAliasRequest struct {
 	Alias string `json:"alias" binding:"required"`
 }
