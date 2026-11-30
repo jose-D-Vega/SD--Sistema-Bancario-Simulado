@@ -14,6 +14,11 @@
       global.ATMState.limpiarPin();
       const proposito = global.ATMState.datos.pinPurpose || 'login';
       const tarjetaId = global.ATMState.datos.tarjetaSesionId;
+      const tarjeta = global.ATMData.obtenerTarjeta(tarjetaId);
+      if (proposito === 'login') {
+        global.ATMState.datos.pinOperacion = null;
+        global.ATMState.datos.tarjetaVerificadaId = null;
+      }
       let validando = false;
 
       contenedor.innerHTML = `
@@ -112,40 +117,37 @@
         validando = true;
         mostrarMensaje('Validando PIN...', 'info');
 
-        global.ATMState.registrarTimeout(() => {
-          const resultado = global.ATMData.validarPin(pinActual, tarjetaId);
-          // No conservar el PIN luego de validar
+        const session = global.ATMState.datos.sessionId;
+        const validacion = proposito === 'login' ? global.ATMData.validarPin(global.ATMState.datos.cuenta, pinActual) : Promise.resolve({valido:true});
+        validacion.then((resultado) => {
+          if (global.ATMState.datos.sessionId !== session) return;
           global.ATMState.limpiarPin();
           actualizarPuntos();
-
-          if (resultado.ok) {
+          if (resultado.valido) {
             global.ATMState.datos.intentosPinFallidos = 0;
             if (proposito === 'extraccion') {
+              global.ATMState.datos.pinOperacion = pinActual;
               global.ATMState.datos.pinPurpose = 'login';
               app.irA('recibo');
             } else {
+              if (tarjeta.bancoId === 'BCO3') {
+                global.ATMState.datos.pinOperacion = pinActual;
+                global.ATMState.datos.tarjetaVerificadaId = tarjeta.id;
+              }
               global.ATMState.datos.autenticado = true;
               app.irA('menu');
             }
             return;
           }
-
-          validando = false;
-          global.ATMState.datos.intentosPinFallidos += 1;
+          validando = false; global.ATMState.datos.intentosPinFallidos += 1;
           const intentos = global.ATMState.datos.intentosPinFallidos;
-
-          if (intentos >= 3) {
-            validando = true;
-            mostrarMensaje('Superaste los 3 intentos fallidos. Retirá tu tarjeta.', 'error');
-            global.ATMState.registrarTimeout(() => {
-              app.irA('finalizada', { motivo: 'intentos' });
-            }, 1800);
-            return;
-          }
-
-          mostrarMensaje(`PIN incorrecto. Intentá nuevamente (${intentos}/3).`, 'error');
-        }, 450);
-      };
+          if (intentos >= 3) { validando = true; mostrarMensaje('Superaste los 3 intentos fallidos. Retir� tu tarjeta.', 'error'); global.ATMState.registrarTimeout(() => app.irA('finalizada', {motivo:'intentos'}), 1800); return; }
+          mostrarMensaje('PIN incorrecto. Intent� nuevamente (' + intentos + '/3).', 'error');
+        }).catch((error) => {
+          if (global.ATMState.datos.sessionId !== session) return;
+          global.ATMState.limpiarPin(); actualizarPuntos(); validando = false;
+          mostrarMensaje(error.message || 'No se pudo contactar al banco.', 'error');
+        });     };
 
       const teclado = app.crearTecladoNumerico({
         onDigit: agregarDigito,

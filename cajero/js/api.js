@@ -1,37 +1,53 @@
 (function (global) {
   'use strict';
-  const CONFIG_DEMO = { PIN_INICIAL: '1234', EFECTIVO_CAJERO_GS: 15000000, MONTO_MINIMO_GS: 20000, MONTO_MAXIMO_GS: 1500000, MULTIPLO_BILLETE_GS: 10000, MONTOS_RAPIDOS: [100000, 200000, 300000, 500000] };
-  const cajero = { codigo: 'ATM-ASU-001', ubicacion: 'Sucursal Central · Asunción', efectivoDisponible: CONFIG_DEMO.EFECTIVO_CAJERO_GS };
+  const CONFIG_ATM = { BANCO_ATM: 'BCO3', EFECTIVO_CAJERO_GS: 15000000, MONTO_MINIMO_GS: 20000, MONTO_MAXIMO_GS: 1500000, MULTIPLO_BILLETE_GS: 10000, MONTOS_RAPIDOS: [100000, 200000, 300000, 500000] };
+  let efectivoDisponible = CONFIG_ATM.EFECTIVO_CAJERO_GS;
+  // Los datos visuales no son credenciales bancarias. Solo la tarjeta con cuentaNumero
+  // configurado puede iniciar llamadas reales al banco.
   const tarjetas = [
-    { id:'sud-ca', banco:'SUDAMERIS', emisor:'Sudameris', titular:'TITULAR DEMO', tipo:'Tarjeta de débito', tipoCuenta:'Caja de ahorro', pin:'1234', color:'green', numero:'•••• •••• •••• 4821', ultimos4:'4821', cuentaId:'cta-sud-ca', cuentaNumero:'•••• •••• •••• 1048', estado:'Activa', vencimiento:'••/29' },
-    { id:'sud-cc', banco:'SUDAMERIS', emisor:'Sudameris', titular:'TITULAR DEMO', tipo:'Tarjeta de débito', tipoCuenta:'Cuenta corriente', pin:'2468', color:'green dark', numero:'•••• •••• •••• 7390', ultimos4:'7390', cuentaId:'cta-sud-cc', cuentaNumero:'•••• •••• •••• 2086', estado:'Activa', vencimiento:'••/29' },
-    { id:'continental', banco:'CONTINENTAL', emisor:'Banco Continental', titular:'TITULAR DEMO', tipo:'Tarjeta de débito', tipoCuenta:'Caja de ahorro', pin:'3579', color:'blue', numero:'•••• •••• •••• 6153', ultimos4:'6153', cuentaId:'cta-cont', cuentaNumero:'•••• •••• •••• 7731', estado:'Activa', vencimiento:'••/30' },
-    { id:'familiar', banco:'FAMILIAR', emisor:'Banco Familiar', titular:'TITULAR DEMO', tipo:'Tarjeta de débito', tipoCuenta:'Cuenta corriente', pin:'4812', color:'gray', numero:'•••• •••• •••• 2947', ultimos4:'2947', cuentaId:'cta-fam', cuentaNumero:'•••• •••• •••• 3892', estado:'Activa', vencimiento:'••/30' },
-    { id:'itau', banco:'ITAÚ', emisor:'Banco Itaú', titular:'TITULAR DEMO', tipo:'Tarjeta de débito', tipoCuenta:'Caja de ahorro', pin:'5926', color:'orange', numero:'•••• •••• •••• 8306', ultimos4:'8306', cuentaId:'cta-itau', cuentaNumero:'•••• •••• •••• 5614', estado:'Activa', vencimiento:'••/31' }
+    { id:'sud-ca', banco:'SUDAMERIS', bancoId:'BCO3', emisor:'Sudameris', titular:'Usuario Prueba 1', tipo:'Tarjeta de débito', tipoCuenta:'Caja de ahorro', cuentaNumero:'001-000001', color:'green', numero:'•••• •••• •••• 4821', ultimos4:'4821', estado:'A verificar', vencimiento:'••/29' },
+    { id:'sud-cc', banco:'SUDAMERIS', bancoId:'BCO3', emisor:'Sudameris', titular:'Usuario Prueba 2', tipo:'Tarjeta de débito', tipoCuenta:'Cuenta corriente', cuentaNumero:'001-000002', color:'green dark', numero:'•••• •••• •••• 7390', ultimos4:'7390', estado:'A verificar', vencimiento:'••/29' },
+    { id:'continental', banco:'CONTINENTAL', bancoId:'BCO1', emisor:'Banco Continental', titular:'', tipo:'Tarjeta de débito', tipoCuenta:'', cuentaNumero:null, color:'blue', numero:'•••• •••• •••• 6153', ultimos4:'6153', estado:'No disponible', vencimiento:'••/30' },
+    { id:'familiar', banco:'FAMILIAR', bancoId:'BCO2', emisor:'Banco Familiar', titular:'', tipo:'Tarjeta de débito', tipoCuenta:'', cuentaNumero:null, color:'gray', numero:'•••• •••• •••• 2947', ultimos4:'2947', estado:'No disponible', vencimiento:'••/30' },
+    { id:'itau', banco:'ITAÚ', bancoId:'BCO4', emisor:'Banco Itaú', titular:'', tipo:'Tarjeta de débito', tipoCuenta:'', cuentaNumero:null, color:'orange', numero:'•••• •••• •••• 8306', ultimos4:'8306', estado:'No disponible', vencimiento:'••/31' }
   ];
-  const cuentas = [
-    { id:'cta-sud-ca', tarjetaId:'sud-ca', titular:'Titular Demo Sudameris', numeroEnmascarado:'•••• •••• •••• 1048', tipoCuenta:'Caja de ahorro', moneda:'Guaraníes (PYG)', saldoDisponible:2500000 },
-    { id:'cta-sud-cc', tarjetaId:'sud-cc', titular:'Titular Demo Sudameris', numeroEnmascarado:'•••• •••• •••• 2086', tipoCuenta:'Cuenta corriente', moneda:'Guaraníes (PYG)', saldoDisponible:1200000 },
-    { id:'cta-cont', tarjetaId:'continental', titular:'Titular Demo Continental', numeroEnmascarado:'•••• •••• •••• 7731', tipoCuenta:'Caja de ahorro', moneda:'Guaraníes (PYG)', saldoDisponible:1800000 },
-    { id:'cta-fam', tarjetaId:'familiar', titular:'Titular Demo Familiar', numeroEnmascarado:'•••• •••• •••• 3892', tipoCuenta:'Cuenta corriente', moneda:'Guaraníes (PYG)', saldoDisponible:null },
-    { id:'cta-itau', tarjetaId:'itau', titular:'Titular Demo Itaú', numeroEnmascarado:'•••• •••• •••• 5614', tipoCuenta:'Caja de ahorro', moneda:'Guaraníes (PYG)', saldoDisponible:950000 }
-  ];
-  const movimientos = {};
-  const fecha = () => new Date().toLocaleString('es-PY',{dateStyle:'short',timeStyle:'short'});
-  const cuentaDeTarjeta = (id) => { const t=tarjetas.find(x=>x.id===id)||tarjetas[0]; return cuentas.find(c=>c.id===t.cuentaId); };
-  const buscarCuenta = (id) => cuentas.find(c=>c.id===id) || cuentaDeTarjeta(global.ATMState && (global.ATMState.datos.tarjetaSesionId || global.ATMState.datos.tarjetaSeleccionadaId));
-  const ATMData = {
-    CONFIG_DEMO,
-    obtenerTarjetas(){ return tarjetas.map(t=>({...t})); },
-    obtenerTarjeta(id){ const t=tarjetas.find(x=>x.id===id)||tarjetas[0]; return {...t}; },
-    obtenerTarjetaDebito(){ const t=this.obtenerTarjeta(global.ATMState.datos.tarjetaSesionId||global.ATMState.datos.tarjetaSeleccionadaId); return {...t, tipoCuentaAsociada:t.tipoCuenta, cuentaVinculada:t.cuentaNumero, numeroEnmascarado:t.numero, disponible:true}; },
-    obtenerCuentaDeTarjeta(id){ return {...cuentaDeTarjeta(id)}; },
-    obtenerCuentas(){ return [this.obtenerCuentaDeTarjeta(global.ATMState.datos.tarjetaSesionId||global.ATMState.datos.tarjetaSeleccionadaId)]; },
-    obtenerResumenCuenta(id){ return {...buscarCuenta(id)}; },
-    obtenerMovimientos(id, limite=5){ return (movimientos[id]||[]).slice(0,limite).map(m=>({...m})); },
-    validarPin(pin, tarjetaId){ const t=this.obtenerTarjeta(tarjetaId||global.ATMState.datos.tarjetaSesionId); if(!pin||pin.length!==4)return {ok:false,codigo:'INCOMPLETO',mensaje:'El PIN debe tener exactamente 4 dígitos.'}; return pin===t.pin?{ok:true,codigo:'OK',mensaje:'PIN verificado.'}:{ok:false,codigo:'INCORRECTO',mensaje:'PIN incorrecto. Intentá nuevamente.'}; },
-    validarExtraccion(monto, cuentaId){ const c=buscarCuenta(cuentaId); if(!Number.isFinite(monto)||monto<=0)return {ok:false,mensaje:'Ingresá un monto válido mayor a Gs. 0.'}; if(monto<CONFIG_DEMO.MONTO_MINIMO_GS)return {ok:false,mensaje:'El monto mínimo de extracción es Gs. 20.000.'}; if(monto%CONFIG_DEMO.MULTIPLO_BILLETE_GS!==0)return {ok:false,mensaje:'Ingresá un monto múltiplo de Gs. 10.000.'}; if(monto>CONFIG_DEMO.MONTO_MAXIMO_GS)return {ok:false,mensaje:'El límite máximo por extracción es Gs. 1.500.000.'}; if(c.saldoDisponible!=null&&monto>c.saldoDisponible)return {ok:false,mensaje:'Saldo insuficiente en la cuenta.'}; if(monto>cajero.efectivoDisponible)return {ok:false,mensaje:'El cajero no dispone de efectivo suficiente.'}; return {ok:true,mensaje:'Monto válido.'}; },
-    ejecutarExtraccionSimulada(monto,tipoRecibo,cuentaId){ const c=buscarCuenta(cuentaId), v=this.validarExtraccion(monto,c.id); if(!v.ok)return {ok:false,mensaje:v.mensaje}; if(c.saldoDisponible!=null)c.saldoDisponible-=monto; cajero.efectivoDisponible-=monto; (movimientos[c.id]||(movimientos[c.id]=[])).unshift({fecha:new Date().toLocaleDateString('es-PY'),descripcion:'Extracción ATM',tipo:'Débito',importe:monto}); return {ok:true,operacion:{numeroOperacion:'OP-'+Math.floor(100000+Math.random()*900000),fechaHora:fecha(),cajero:cajero.codigo,ubicacion:cajero.ubicacion,cuenta:c.numeroEnmascarado,tipoCuenta:c.tipoCuenta,montoExtraido:monto,saldoRestante:c.saldoDisponible,tipoRecibo}}; }
+  class ATMError extends Error { constructor(message, code, status) { super(message); this.code=code; this.status=status; } }
+  const errorMessages = {
+    CUENTA_NO_CONFIGURADA: 'Esta tarjeta no tiene una cuenta real configurada.', CUENTA_NO_EXISTE: 'No encontramos esa cuenta.',
+    CUENTA_INACTIVA: 'La cuenta no está activa.', PIN_INCORRECTO: 'El PIN ingresado es incorrecto.',
+    FONDOS_INSUFICIENTES: 'Saldo insuficiente para realizar la extracción.', LIMITE_EXCEDIDO: 'La extracción supera el límite permitido.',
+    BANCO_NO_RECONOCIDO: 'El servicio para ese banco no está disponible.', CONFLICTO_IDEMPOTENCIA: 'No se pudo verificar la operación. Conservá la referencia y consultá al banco.',
+    PROXY_NO_CONFIGURADO: 'El proxy del cajero no está configurado.', BACKEND_NO_DISPONIBLE: 'El banco no está disponible en este momento.',
+    SIN_CONEXION: 'No hay conexión con el cajero o el banco.', TIMEOUT: 'La solicitud tardó demasiado; verificá el estado antes de intentar otra operación.',
+    RESPUESTA_INVALIDA: 'El banco devolvió una respuesta no válida.'
+  };
+  async function request(path, options={}) {
+    const controller = new AbortController(); const timer=setTimeout(()=>controller.abort(), 10000);
+    try {
+      const response=await fetch('/atm-api'+path,{...options,signal:controller.signal,headers:{'Content-Type':'application/json',...(options.headers||{})}});
+      const raw=await response.text(); let data={};
+      try { data=raw ? JSON.parse(raw) : {}; } catch (_) { throw new ATMError('El banco devolvió una respuesta no válida.','RESPUESTA_INVALIDA',response.status); }
+      if (!response.ok) { const code=data.error||'HTTP_ERROR'; throw new ATMError(errorMessages[code]||'No se pudo completar la solicitud.',code,response.status); }
+      return data;
+    } catch(e) { if(e.name==='AbortError') throw new ATMError('La solicitud tardó demasiado. Consultá el estado antes de volver a intentar.','TIMEOUT'); if(e instanceof ATMError) throw e; throw new ATMError('No hay conexión con el cajero o el banco.','SIN_CONEXION'); }
+    finally { clearTimeout(timer); }
+  }
+  const mask = n => String(n||'').replace(/.(?=.{4})/g,'•');
+  const normalize = d => ({ bancoId:d.banco_id, numeroCuenta:d.numero_cuenta, titular:d.titular||'No disponible', estado:d.estado, tipo:d.tipo||'No disponible', saldo:Object.prototype.hasOwnProperty.call(d,'saldo')?d.saldo:null, numeroEnmascarado:mask(d.numero_cuenta), moneda:'PYG' });
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+  const ATMData={
+    CONFIG_ATM, ATMError, escapeHtml,
+    obtenerTarjetas(){return tarjetas.map(t=>({...t}));},
+    obtenerTarjeta(id){const t=tarjetas.find(x=>x.id===id); return t?{...t}:null;},
+    obtenerTarjetaDebito(){const t=this.obtenerTarjeta(global.ATMState.datos.tarjetaSesionId); return {...t,titular:global.ATMState.datos.cuenta?.titular||t.titular,numeroEnmascarado:t.numero,tipoCuentaAsociada:global.ATMState.datos.cuenta?.tipo||t.tipoCuenta,cuentaVinculada:global.ATMState.datos.cuenta?.numeroEnmascarado||'No configurada'};},
+    async consultarCuenta(t){ if(!t?.cuentaNumero) throw new ATMError('Esta tarjeta no tiene una cuenta real configurada.','CUENTA_NO_CONFIGURADA'); return normalize(await request(`/cuentas/${encodeURIComponent(t.cuentaNumero)}?banco_cuenta=${encodeURIComponent(t.bancoId)}`)); },
+    async validarPin(cuenta,pin){return request('/pin/validar',{method:'POST',body:JSON.stringify({numero_cuenta:cuenta.numeroCuenta,pin})});},
+    async ejecutarOperacion(op){return request('/operaciones',{method:'POST',body:JSON.stringify({operacion_id:op.operacion_id,banco_cuenta:op.banco_cuenta,numero_cuenta:op.numero_cuenta,pin:op.pin,importe:op.importe,moneda:'PYG'})});},
+    async consultarOperacion(id){return request(`/operaciones/${encodeURIComponent(id)}`);},
+    validarExtraccion(monto){const c=global.ATMState.datos.cuenta;if(!Number.isSafeInteger(monto)||monto<CONFIG_ATM.MONTO_MINIMO_GS)return{ok:false,mensaje:'El monto mínimo de extracción es Gs. 20.000.'};if(monto%CONFIG_ATM.MULTIPLO_BILLETE_GS)return{ok:false,mensaje:'Ingresá un monto múltiplo de Gs. 10.000.'};if(monto>CONFIG_ATM.MONTO_MAXIMO_GS)return{ok:false,mensaje:'El límite máximo por extracción es Gs. 1.500.000.'};if(monto>efectivoDisponible)return{ok:false,mensaje:'El cajero no dispone de efectivo suficiente.'};if(c?.saldo!=null&&monto>c.saldo)return{ok:false,mensaje:'Saldo insuficiente en la cuenta.'};return{ok:true};},
+    descontarEfectivo(monto){if(!Number.isSafeInteger(monto)||monto<0||monto>efectivoDisponible)throw new Error('Efectivo del cajero insuficiente');efectivoDisponible-=monto;},
+    obtenerEfectivoDisponible(){return efectivoDisponible;},
+    async refrescarCuenta(){const t=this.obtenerTarjeta(global.ATMState.datos.tarjetaSesionId); return this.consultarCuenta(t);}
   };
   global.ATMData=ATMData;
 })(window);
