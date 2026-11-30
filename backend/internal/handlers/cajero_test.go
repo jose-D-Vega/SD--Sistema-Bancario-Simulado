@@ -1,12 +1,17 @@
 package handlers
 
 import (
+	"crypto/ed25519"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/sudameris/backend/internal/config"
+	"github.com/sudameris/backend/internal/interbanco"
+	"github.com/sudameris/backend/internal/models"
 )
 
 type autorizacionRespuesta struct {
@@ -295,5 +300,61 @@ func TestAutorizarRetiroCajero_ConflictoIdempotencia(t *testing.T) {
 
 	if saldo := saldoActual(t, bancoID, "CTA1"); saldo != 1_500_000 {
 		t.Fatalf("el conflicto de idempotencia no debería aplicar ningún efecto económico, saldo quedó en %d", saldo)
+	}
+}
+
+// Reproduce el bug reportado: un retiro de cajero sobre una cuenta ajena
+// donde la llamada inicial al emisor falla Y la consulta de verificación
+// posterior TAMBIÉN falla (emisor caído, red cortada, lo que sea) debe
+// quedar PENDIENTE -- nunca RECHAZADO. El doc 03, sección 3, es explícito:
+// "si no hay respuesta, el cajero no debe asumir que el retiro falló ni
+// que fue exitoso [...] debe poder consultar el estado". Antes del fix de
+// esta sesión, estadoExternoCajero colapsaba cualquier estado que no fuera
+// COMPLETADA a "RECHAZADO", perdiendo justo esa distinción.
+func TestOperarCajero_TimeoutYVerificacionFallida_QuedaPendienteNoRechazado(t *testing.T) {
+	db := requireTestDB(t)
+	bancoID := bancoIDDePrueba(t) // banco dueño de nuestro cajero
+
+	_, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatalf("generando clave: %v", err)
+	}
+	cliente := interbanco.NuevoCliente(bancoID, priv)
+
+	// URL que nadie escucha: tanto la solicitud inicial como la consulta
+	// de verificación posterior fallan por conexión rechazada -- el caso
+	// genuinamente incierto que describe resolverResultadoCajero.
+	destino := "http://127.0.0.1:1"
+	registro := map[string]config.BancoRegistrado{
+		"OTRO-BANCO": {URL: destino},
+	}
+
+	handler := OperarCajero(db, bancoID, cliente, registro)
+
+	req := autorizacionCajeroRequest{
+		OperacionID:  uuidDePrueba(t),
+		BancoCuenta:  "OTRO-BANCO", // cuenta de otro banco, no la nuestra
+		NumeroCuenta: "CUALQUIERA",
+		Pin:          "1234",
+		Importe:      100_000,
+		Moneda:       "PYG",
+	}
+	w, _ := ejecutarJSON(t, handler, http.MethodPost, "/cajero/operaciones", req, nil, nil)
+	esperarStatus(t, w, http.StatusOK)
+
+	resp := decodificarAutorizacion(t, w)
+	if resp.Estado != "PENDIENTE" {
+		t.Fatalf("un resultado genuinamente incierto no debe informarse como RECHAZADO (ni como AUTORIZADO); esperaba PENDIENTE, dio %q", resp.Estado)
+	}
+
+	// Y la fila que quedó en la base tiene que reflejar lo mismo:
+	// PENDIENTE, no RECHAZADA, para que el job de reconciliación y
+	// GET /cajero/operaciones/:operacion_id la retomen más adelante.
+	var op models.Operacion
+	if err := db.Get(&op, `SELECT * FROM operaciones WHERE banco_origen = $1 AND idempotency_key = $2`, bancoID, req.OperacionID); err != nil {
+		t.Fatalf("buscando la operación guardada: %v", err)
+	}
+	if op.Estado != models.OperacionPendiente {
+		t.Fatalf("esperaba la fila en PENDIENTE, quedó en %q", op.Estado)
 	}
 }

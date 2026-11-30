@@ -21,11 +21,24 @@ type autorizacionCajeroRequest struct {
 	Moneda       string `json:"moneda"`
 }
 
+// estadoExternoCajero traduce el estado interno de la operación al valor
+// que ve el cajero. OperacionPendiente es un caso real y distinto de un
+// rechazo: significa que todavía no sabemos si el banco emisor autorizó o
+// no (timeout y la consulta de verificación también falló -- ver
+// resolverResultadoCajero). El doc 03, sección 3, es explícito: "si no hay
+// respuesta, el cajero no debe asumir que el retiro falló ni que fue
+// exitoso [...] debe poder consultar el estado". Devolver RECHAZADO acá
+// sería mentirle al cajero (y de rebote al usuario) un resultado que en
+// realidad no se conoce todavía.
 func estadoExternoCajero(interno string) string {
-	if interno == models.OperacionCompletada {
+	switch interno {
+	case models.OperacionCompletada:
 		return "AUTORIZADO"
+	case models.OperacionPendiente:
+		return "PENDIENTE"
+	default:
+		return "RECHAZADO"
 	}
-	return "RECHAZADO"
 }
 
 func responderAutorizacion(c *gin.Context, operacionID string, op models.Operacion) {
