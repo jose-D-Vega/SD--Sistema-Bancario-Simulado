@@ -7,13 +7,13 @@
     {
       "banco_id": "BCO1",
       "nombre": "Continental",
-      "url_base": "http://172.16.5.29:8080",
+      "url_base": "http://172.16.5.15:8080",
       "clave_publica": "jr9ahsI8r8D1glj4LilcZbDa4VsbNCOhnv9A9/xbsGQ="
     },
     {
       "banco_id": "BCO2",
       "nombre": "Familiar",
-      "url_base": "<URL base de la API>",
+      "url_base": "http://172.16.4.36:8001",
       "clave_publica": "gwWrEzBLycYr5aHjzCTAJtTBSCbbA/3D8NVB0+MarSw="
     },
     {

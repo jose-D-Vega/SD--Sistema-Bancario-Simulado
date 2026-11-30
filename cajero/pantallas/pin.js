@@ -15,6 +15,7 @@
       const proposito = global.ATMState.datos.pinPurpose || 'login';
       const tarjetaId = global.ATMState.datos.tarjetaSesionId;
       const tarjeta = global.ATMData.obtenerTarjeta(tarjetaId);
+      if (!tarjeta) { app.cancelarYVolverInicio(); return {}; }
       if (proposito === 'login') {
         global.ATMState.datos.pinOperacion = null;
         global.ATMState.datos.tarjetaVerificadaId = null;
@@ -44,7 +45,7 @@
             </div>
 
             <h2 class="pin-prompt">${proposito === 'extraccion' ? 'Validá tu tarjeta para extraer' : 'Digitá tu PIN'}</h2>
-            ${proposito === 'extraccion' ? '<p class="atm-subtext pin-context">Por seguridad, ingresá el PIN de tu tarjeta antes de continuar.</p>' : ''}
+            ${proposito === 'extraccion' ? `<p class="atm-subtext pin-context">${tarjeta.bancoId === 'BCO3' ? 'Por seguridad, ingresá el PIN de tu tarjeta antes de continuar.' : 'Ingresá el PIN para enviarlo al banco emisor junto con la solicitud de extracción.'}</p>` : ''}
 
             <div class="pin-box" id="pin-dots" aria-label="PIN de 4 dígitos">
               <span class="pin-dot"></span>
@@ -115,10 +116,24 @@
         }
 
         validando = true;
+        if (proposito === 'extraccion' && tarjeta.bancoId !== 'BCO3') {
+          global.ATMState.datos.pinOperacion = pinActual;
+          global.ATMState.limpiarPin();
+          global.ATMState.datos.pinPurpose = 'login';
+          app.irA('recibo');
+          return;
+        }
+        if (proposito === 'login' && tarjeta.bancoId !== 'BCO3') {
+          validando = false;
+          global.ATMState.limpiarPin();
+          actualizarPuntos();
+          mostrarMensaje('El PIN externo se solicita únicamente durante la extracción.', 'error');
+          return;
+        }
         mostrarMensaje('Validando PIN...', 'info');
 
         const session = global.ATMState.datos.sessionId;
-        const validacion = proposito === 'login' ? global.ATMData.validarPin(global.ATMState.datos.cuenta, pinActual) : Promise.resolve({valido:true});
+        const validacion = global.ATMData.validarPin(global.ATMState.datos.cuenta, pinActual);
         validacion.then((resultado) => {
           if (global.ATMState.datos.sessionId !== session) return;
           global.ATMState.limpiarPin();

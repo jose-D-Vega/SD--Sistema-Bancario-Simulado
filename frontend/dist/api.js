@@ -30,7 +30,7 @@
 
     if (!res.ok) {
       const detalle =
-        (data && (data.error || data.motivo_rechazo)) ||
+        (data && (data.error || data.motivo_rechazo || data.message || data.mensaje)) ||
         "Error del servidor (" + res.status + ")";
       const err = new Error(detalle);
       err.status = res.status;
@@ -73,6 +73,7 @@
 
     me: () => request("/usuarios/me"),
     cuentas: () => request("/usuarios/me/cuentas"),
+    bancos: () => request("/bancos", { auth: false }),
 
     movimientos: (numero, limite = 50) =>
       request("/cuentas/" + qs(numero) + "/movimientos?limite=" + limite),
@@ -88,6 +89,9 @@
 
     transferirInterna: (payload) =>
       request("/transferencias/internas", { method: "POST", body: payload }),
+
+    transferirInterbancaria: (payload) =>
+      request("/transferencias/interbancarias", { method: "POST", body: payload }),
 
     cambiarAlias: (numero, alias) =>
       request("/cuentas/" + qs(numero) + "/alias", {
