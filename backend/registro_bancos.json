@@ -5,10 +5,28 @@
   "formato_clave_publica": "base64 de los 32 bytes crudos de la clave pública (sin cabecera PEM, sin saltos de línea)",
   "bancos": [
     {
+      "banco_id": "BCO1",
+      "nombre": "Continental",
+      "url_base": "http://172.16.5.15:8080",
+      "clave_publica": "jr9ahsI8r8D1glj4LilcZbDa4VsbNCOhnv9A9/xbsGQ="
+    },
+    {
+      "banco_id": "BCO2",
+      "nombre": "Familiar",
+      "url_base": "http://172.16.4.36:8001",
+      "clave_publica": "gwWrEzBLycYr5aHjzCTAJtTBSCbbA/3D8NVB0+MarSw="
+    },
+    {
       "banco_id": "BCO3",
       "nombre": "Sudameris (este banco)",
-      "url_base": "http://backend:8080",
+      "url_base": "http://172.30.32.1:8080",
       "clave_publica": "ZsBaknXrh2+J1UbR3nJAGLEah1YfLwXb6qIklkRo9Lc="
+    },
+    {
+      "banco_id": "BCO4",
+      "nombre": "Malo Bank",
+      "url_base": "http://10.217.96.201:8080",
+      "clave_publica": "y4saWQtq3iLVMPna+tWZUDSGdf50z7537M6EVIf7Qpo="
     },
     {
       "banco_id": "BCO_TEST",
