@@ -1,20 +1,32 @@
 {
   "version": 1,
-  "fecha_actualizacion": "2026-11-08",
+  "fecha_actualizacion": "2026-11-30",
   "algoritmo_firma": "Ed25519",
   "formato_clave_publica": "base64 de los 32 bytes crudos de la clave pública (sin cabecera PEM, sin saltos de línea)",
   "bancos": [
     {
+      "banco_id": "BCO1",
+      "nombre": "Continental",
+      "url_base": "http://172.16.5.29:8080",
+      "clave_publica": "jr9ahsI8r8D1glj4LilcZbDa4VsbNCOhnv9A9/xbsGQ="
+    },
+    {
+      "banco_id": "BCO2",
+      "nombre": "Familiar",
+      "url_base": "<URL base de la API>",
+      "clave_publica": "gwWrEzBLycYr5aHjzCTAJtTBSCbbA/3D8NVB0+MarSw="
+    },
+    {
       "banco_id": "BCO3",
-      "nombre": "Sudameris (este banco)",
-      "url_base": "http://backend:8080",
+      "nombre": "Sudameris",
+      "url_base": "http://172.16.7.33:8080",
       "clave_publica": "ZsBaknXrh2+J1UbR3nJAGLEah1YfLwXb6qIklkRo9Lc="
     },
     {
-      "banco_id": "BCO_TEST",
-      "nombre": "Banco de prueba local (segunda instancia, --profile testing)",
-      "url_base": "http://backend-bco-test:8080",
-      "clave_publica": "0cV0LERz1mkhTdEBc0rfnGQ5shWK5cvdWUwtRui+OVA="
+      "banco_id": "BCO4",
+      "nombre": "Malo Bank",
+      "url_base": "<URL base de la API>",
+      "clave_publica": "y4saWQtq3iLVMPna+tWZUDSGdf50z7537M6EVIf7Qpo="
     }
   ]
 }
