@@ -2,6 +2,7 @@
   'use strict';
   const CONFIG_ATM = { BANCO_ATM: 'BCO3', EFECTIVO_CAJERO_GS: 15000000, MONTO_MINIMO_GS: 20000, MONTO_MAXIMO_GS: 1500000, MULTIPLO_BILLETE_GS: 10000, MONTOS_RAPIDOS: [100000, 200000, 300000, 500000] };
   let efectivoDisponible = CONFIG_ATM.EFECTIVO_CAJERO_GS;
+  const PENDING_OPERATION_KEY = 'sudameris-atm-pending-operation-v1';
   // Los datos visuales no son credenciales bancarias. Solo la tarjeta con cuentaNumero
   // configurado puede iniciar llamadas reales al banco.
   const tarjetas = [
@@ -40,10 +41,15 @@
     obtenerTarjetas(){return tarjetas.map(t=>({...t}));},
     obtenerTarjeta(id){const t=tarjetas.find(x=>x.id===id); return t?{...t}:null;},
     obtenerTarjetaDebito(){const t=this.obtenerTarjeta(global.ATMState.datos.tarjetaSesionId); return {...t,titular:global.ATMState.datos.cuenta?.titular||t.titular,numeroEnmascarado:t.numero,tipoCuentaAsociada:global.ATMState.datos.cuenta?.tipo||t.tipoCuenta,cuentaVinculada:global.ATMState.datos.cuenta?.numeroEnmascarado||'No configurada'};},
-    async consultarCuenta(t){ if(!t?.cuentaNumero) throw new ATMError('Esta tarjeta no tiene una cuenta real configurada.','CUENTA_NO_CONFIGURADA'); return normalize(await request(`/cuentas/${encodeURIComponent(t.cuentaNumero)}?banco_cuenta=${encodeURIComponent(t.bancoId)}`)); },
+    async consultarCuenta(t){ if(!t?.cuentaNumero) throw new ATMError('Esta tarjeta no tiene una cuenta real configurada.','CUENTA_NO_CONFIGURADA'); const cuenta=normalize(await request(`/cuentas/${encodeURIComponent(t.cuentaNumero)}?banco_cuenta=${encodeURIComponent(t.bancoId)}`)); if(cuenta.bancoId!==t.bancoId||cuenta.numeroCuenta!==t.cuentaNumero) throw new ATMError('La cuenta devuelta no corresponde al banco y tarjeta seleccionados.','CUENTA_NO_COINCIDE'); return cuenta; },
     async validarPin(cuenta,pin){return request('/pin/validar',{method:'POST',body:JSON.stringify({numero_cuenta:cuenta.numeroCuenta,pin})});},
     async ejecutarOperacion(op){return request('/operaciones',{method:'POST',body:JSON.stringify({operacion_id:op.operacion_id,banco_cuenta:op.banco_cuenta,numero_cuenta:op.numero_cuenta,pin:op.pin,importe:op.importe,moneda:'PYG'})});},
     async consultarOperacion(id){return request(`/operaciones/${encodeURIComponent(id)}`);},
+    guardarOperacionPendiente(op){try{global.localStorage.setItem(PENDING_OPERATION_KEY,JSON.stringify(op));}catch(_){/* La operación continúa pendiente aunque el navegador no permita persistirla. */}},
+    obtenerOperacionPendiente(){try{const raw=global.localStorage.getItem(PENDING_OPERATION_KEY);if(!raw)return null;const op=JSON.parse(raw);const tarjeta=op&&tarjetas.find(t=>t.id===op.tarjetaId);return op&&op.estado==='PENDIENTE'&&/^[0-9a-f-]{36}$/i.test(op.operacion_id)&&tarjeta&&tarjeta.bancoId===op.bancoId&&/^\d{4}$/.test(op.ultimos4)&&Number.isSafeInteger(op.importe)&&op.importe>0?op:null;}catch(_){return null;}},
+    actualizarOperacionPendiente(op){try{global.localStorage.setItem(PENDING_OPERATION_KEY,JSON.stringify(op));}catch(_){}},
+    eliminarOperacionPendiente(){try{global.localStorage.removeItem(PENDING_OPERATION_KEY);}catch(_){}},
+    resolverOperacionPendiente(estado){const op=this.obtenerOperacionPendiente();if(!op)return;op.estado=estado;op.resueltaEn=new Date().toISOString();this.actualizarOperacionPendiente(op);},
     validarExtraccion(monto){const c=global.ATMState.datos.cuenta;if(!Number.isSafeInteger(monto)||monto<CONFIG_ATM.MONTO_MINIMO_GS)return{ok:false,mensaje:'El monto mínimo de extracción es Gs. 20.000.'};if(monto%CONFIG_ATM.MULTIPLO_BILLETE_GS)return{ok:false,mensaje:'Ingresá un monto múltiplo de Gs. 10.000.'};if(monto>CONFIG_ATM.MONTO_MAXIMO_GS)return{ok:false,mensaje:'El límite máximo por extracción es Gs. 1.500.000.'};if(monto>efectivoDisponible)return{ok:false,mensaje:'El cajero no dispone de efectivo suficiente.'};if(c?.saldo!=null&&monto>c.saldo)return{ok:false,mensaje:'Saldo insuficiente en la cuenta.'};return{ok:true};},
     descontarEfectivo(monto){if(!Number.isSafeInteger(monto)||monto<0||monto>efectivoDisponible)throw new Error('Efectivo del cajero insuficiente');efectivoDisponible-=monto;},
     obtenerEfectivoDisponible(){return efectivoDisponible;},

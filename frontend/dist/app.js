@@ -105,6 +105,10 @@ const app = createApp({
       transferStep = ref(1),
       transfer = ref({}),
       transferError = ref(""),
+      transferStatus = ref(""),
+      bancos = ref([]),
+      bancosStatus = ref("idle"),
+      bancosError = ref(""),
       busy = ref(false),
       paymentKind = ref("transfer"),
       receipt = ref(null),
@@ -495,17 +499,72 @@ const app = createApp({
         busy.value = false;
       }
     };
+    const invalidarDestino = () => {
+      transfer.value.name = "";
+      transfer.value.numeroDestino = "";
+      transfer.value.destinoBanco = "";
+      transfer.value.activa = false;
+      transfer.value.resuelto = false;
+      transfer.value.idempotencyKey = "";
+    };
+    const seleccionarBanco = (id) => {
+      if (transfer.value.bank === id) return;
+      transfer.value.bank = id;
+      invalidarDestino();
+      transferError.value = "";
+      if (transferStep.value > 1) transferStep.value = 1;
+    };
+    const actualizarIdentificadorDestino = () => {
+      invalidarDestino();
+      transferError.value = "";
+    };
+    const cargarBancos = async () => {
+      if (!connected.value || !Api) return;
+      bancosStatus.value = "loading";
+      bancosError.value = "";
+      try {
+        const respuesta = await Api.bancos();
+        if (!respuesta || !Array.isArray(respuesta.bancos))
+          throw Error("La respuesta de bancos no tiene un formato válido.");
+        const vistos = new Set();
+        bancos.value = respuesta.bancos.filter((b) => {
+          if (!b || typeof b.banco_id !== "string" || !b.banco_id.trim() ||
+              typeof b.nombre !== "string" || !b.nombre.trim() || vistos.has(b.banco_id)) return false;
+          vistos.add(b.banco_id);
+          return true;
+        });
+        bancosStatus.value = "ready";
+        const propio = bancos.value.find((b) => b.banco_id === "BCO3");
+        const elegido = bancos.value.find((b) => b.banco_id === transfer.value.bank);
+        if (propio && (!elegido || !bancos.value.some((b) => b.banco_id === transfer.value.bank))) {
+          transfer.value.bank = "BCO3";
+          invalidarDestino();
+        } else if (!elegido && bancos.value.length) {
+          transfer.value.bank = bancos.value[0].banco_id;
+          invalidarDestino();
+        }
+      } catch (e) {
+        bancos.value = [];
+        bancosStatus.value = "error";
+        bancosError.value = e.message || "No se pudieron cargar los bancos.";
+      }
+    };
+    const nombreBanco = (id) => bancos.value.find((b) => b.banco_id === id)?.nombre || id;
+    const bancoExterno = computed(() => connected.value && transfer.value.bank !== "BCO3");
     const startTransfer = () => {
       transfer.value = {
-        bank: "SUDAMERIS",
+        bank: connected.value ? "BCO3" : "SUDAMERIS",
         destination: "",
         name: "",
         amount: "",
         concept: "",
+        resuelto: false,
       };
       transferStep.value = 1;
       transferError.value = "";
+      transferStatus.value = "";
       paymentKind.value = "transfer";
+      if (connected.value && bancosStatus.value !== "ready") cargarBancos();
       go("enviar");
     };
     const registrarAviso = (t, amount) => {
@@ -533,18 +592,37 @@ const app = createApp({
 
         if (connected.value) {
           if (transferStep.value === 1) {
+            const banco = bancos.value.find((b) => b.banco_id === transfer.value.bank);
+            if (bancosStatus.value !== "ready")
+              throw Error(bancosError.value || "Esperá a que se carguen los bancos o reintentá.");
+            if (!banco) throw Error("Seleccioná un banco destino válido.");
+            if (!texto) throw Error("Ingresá un alias o número de cuenta.");
+            if (transfer.value.bank !== "BCO3" && /[^0-9]/.test(texto))
+              throw Error("Para este banco ingresá el número de cuenta real, solo con números.");
             busy.value = true;
             const destino = await Api.resolverDestino(
               transfer.value.bank,
               texto,
             );
+            if (!destino || destino.banco !== transfer.value.bank ||
+                typeof destino.numero_cuenta !== "string" || !destino.numero_cuenta ||
+                typeof destino.titular !== "string" || !destino.titular ||
+                typeof destino.activa !== "boolean")
+              throw Error("El servidor devolvió datos de destinatario inválidos.");
             if (!destino.activa)
               throw Error("La cuenta de destino está inactiva.");
             transfer.value.name = destino.titular;
             transfer.value.numeroDestino = destino.numero_cuenta;
+            transfer.value.destinoBanco = destino.banco;
+            transfer.value.activa = destino.activa;
+            transfer.value.resuelto = true;
+            transfer.value.idempotencyKey = "";
             transferStep.value = 2;
             return;
           }
+          if (!transfer.value.resuelto || !transfer.value.activa ||
+              transfer.value.destinoBanco !== transfer.value.bank || !transfer.value.numeroDestino)
+            throw Error("Volvé a resolver los datos del destinatario antes de continuar.");
           if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 10000000)
             throw Error("Ingresá un importe entero entre 1 y 10.000.000 Gs.");
           if (amount > account.value.balance)
@@ -554,14 +632,36 @@ const app = createApp({
             return;
           }
           busy.value = true;
-          const op = await Api.transferirInterna({
+          const payload = {
             numero_cuenta_origen: account.value.number,
             numero_cuenta_destino: transfer.value.numeroDestino,
             importe: amount,
-            idempotency_key: crypto.randomUUID(),
-            concepto: transfer.value.concept || "",
-          });
-          await refrescar();
+            idempotency_key: transfer.value.idempotencyKey || (transfer.value.idempotencyKey = crypto.randomUUID()),
+            ...(transfer.value.concept ? { concepto: transfer.value.concept } : {}),
+          };
+          if (transfer.value.bank !== "BCO3") payload.banco_destino = transfer.value.bank;
+          let op;
+          try {
+            op = transfer.value.bank === "BCO3"
+              ? await Api.transferirInterna(payload)
+              : await Api.transferirInterbancaria(payload);
+          } catch (e) {
+            if (e.status === 404 && transfer.value.bank !== "BCO3" &&
+                e.message === "Error del servidor (404)")
+              throw Error("El servicio de transferencias interbancarias no está habilitado en este entorno.");
+            if (!e.status || e.status >= 500) {
+              transferStatus.value = "uncertain";
+              transferError.value = "No pudimos confirmar el resultado. Verificá tus movimientos antes de volver a intentarlo.";
+              return;
+            }
+            throw e;
+          }
+          if (!op || !["COMPLETADA", "PENDIENTE", "RESERVADA", "RECHAZADA"].includes(op.estado))
+            throw Error("El servidor no confirmó un estado válido para la transferencia.");
+          if (op.estado === "RECHAZADA") throw Error(op.motivo_rechazo || "La transferencia fue rechazada.");
+          if (op.estado === "COMPLETADA" || op.estado === "PENDIENTE" || op.estado === "RESERVADA") {
+            try { await refrescar(); } catch {}
+          }
           const t = {
             id:
               "ESM-" +
@@ -576,12 +676,7 @@ const app = createApp({
               hour: "2-digit",
               minute: "2-digit",
             }),
-            status:
-              op.estado === "COMPLETADA"
-                ? "Completada"
-                : op.estado === "PENDIENTE"
-                  ? "Pendiente"
-                  : "Rechazada",
+            status: op.estado === "COMPLETADA" ? "Completada" : "Pendiente",
             account: activeAccount.value,
           };
           registrarAviso(t, amount);
@@ -1027,6 +1122,7 @@ const app = createApp({
       }
       connected.value = true;
       apiStatus.value = "online";
+      await cargarBancos();
       if (!Api.token()) return;
       try {
         const [usuario, cuentas] = await Promise.all([Api.me(), Api.cuentas()]);
@@ -1075,6 +1171,15 @@ const app = createApp({
       transferStep,
       transfer,
       transferError,
+      transferStatus,
+      bancos,
+      bancosStatus,
+      bancosError,
+      bancoExterno,
+      cargarBancos,
+      seleccionarBanco,
+      actualizarIdentificadorDestino,
+      nombreBanco,
       busy,
       paymentKind,
       receipt,

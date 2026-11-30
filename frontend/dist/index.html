@@ -239,21 +239,25 @@
               <form novalidate @submit.prevent="advanceTransfer">
                 <template v-if="transferStep===1"
                   ><label
-                    >Banco destino<select v-model="transfer.bank">
-                      <option>SUDAMERIS</option>
-                      <option v-if="!connected">Banco 2</option>
-                      <option v-if="!connected">Banco 3</option>
-                      <option v-if="!connected">Banco 4</option>
+                    >Banco destino<select v-if="connected" :value="transfer.bank" @change="seleccionarBanco($event.target.value)" :disabled="bancosStatus==='loading' || bancosStatus==='error'">
+                      <option v-for="b in bancos" :key="b.banco_id" :value="b.banco_id">{{b.nombre}}{{b.banco_id==='BCO_TEST'?' · Banco de prueba':''}}</option>
+                    </select><select v-else v-model="transfer.bank">
+                      <option>SUDAMERIS</option><option>Banco 2</option><option>Banco 3</option><option>Banco 4</option>
                     </select></label
-                  ><label
+                  ><p class="muted" v-if="connected && bancosStatus==='loading'">Cargando bancos registrados…</p>
+                  <p class="error" v-if="connected && bancosStatus==='error'">{{bancosError}} <button type="button" class="secondary" @click="cargarBancos">Reintentar</button></p>
+                  <p class="muted" v-if="connected && bancosStatus==='ready' && bancos.length<=1">Todavía no hay otros bancos registrados como destino.</p>
+                  <label
                     >Alias o número de cuenta<input
                       required
                       v-model="transfer.destination"
-                      placeholder="Ej. 4567890"
-                      @input="transfer.name=''"
+                      :placeholder="connected && bancoExterno ? 'Número de cuenta del destinatario' : 'Alias o número de cuenta'"
+                      :inputmode="connected && bancoExterno ? 'numeric' : 'text'"
+                      @input="actualizarIdentificadorDestino"
                   /></label>
-                  <h3 class="minor-title" v-if="contacts.length">Contactos frecuentes</h3>
-                  <div class="contacts" v-if="contacts.length">
+                  <small class="muted" v-if="connected && bancoExterno">Para este banco ingresá el número de cuenta real; los alias no se resuelven externamente.</small>
+                  <h3 class="minor-title" v-if="!connected && contacts.length">Contactos frecuentes</h3>
+                  <div class="contacts" v-if="!connected && contacts.length">
                     <button
                       type="button"
                       v-for="c in contacts"
@@ -272,13 +276,14 @@
                     <div>
                       <small>Vas a enviar a</small
                       ><strong>{{transfer.name}}</strong
-                      ><small
+                      ><small v-if="connected">{{nombreBanco(transfer.destinoBanco)}} · {{transfer.numeroDestino}}</small
+                      ><small v-if="!connected"
                         >{{transfer.bank}} · {{transfer.destination}}</small
                       >
                     </div>
                   </div>
                   <label
-                    >Desde tu cuenta<select v-model="activeAccount">
+                    >Desde tu cuenta<select v-model="activeAccount" @change="transfer.idempotencyKey=''">
                       <option v-for="(a,i) in accounts" :value="i">
                         {{tipoLabel(a)}} · {{a.number.slice(-4)}}
                       </option>
@@ -292,6 +297,7 @@
                       max="10000000"
                       step="1"
                       v-model="transfer.amount"
+                      @input="transfer.idempotencyKey=''"
                       placeholder="0" /></label
                   ><small class="muted"
                     >Disponible: {{money(account.balance)}} Gs. · Máximo:
@@ -300,6 +306,7 @@
                     >Concepto <small>(opcional)</small
                     ><input
                       v-model="transfer.concept"
+                      @input="transfer.idempotencyKey=''"
                       maxlength="80"
                       placeholder="¿Para qué es este envío?" /></label></template
                 ><template v-if="transferStep===3"
@@ -312,11 +319,11 @@
                   </div>
                   <div class="details">
                     <div>
-                      <span>Destino</span><strong>{{transfer.bank}}</strong>
+                      <span>Banco destino</span><strong>{{connected ? nombreBanco(transfer.destinoBanco) : transfer.bank}}</strong>
                     </div>
                     <div>
                       <span>Alias / cuenta</span
-                      ><strong>{{transfer.destination}}</strong>
+                      ><strong>{{connected ? transfer.numeroDestino : transfer.destination}}</strong>
                     </div>
                     <div>
                       <span>Cuenta de origen</span
@@ -330,7 +337,8 @@
                   </div></template
                 >
                 <p class="error" v-if="transferError">{{transferError}}</p>
-                <button class="primary full" :disabled="busy">
+                <p class="muted" v-if="transferStatus==='uncertain'">La operación puede haberse registrado. Consultá tus movimientos antes de iniciar otra.</p>
+                <button class="primary full" :disabled="busy || transferStatus==='uncertain' || (connected && (bancosStatus!=='ready' || !bancos.some(b=>b.banco_id===transfer.bank)))">
                   {{busy?'Procesando…':transferStep===3?'Confirmar envío':'Continuar'}} <span>→</span></button
                 ><button
                   v-if="transferStep>1"
@@ -642,7 +650,7 @@
                 </div>
                 <div>
                   <span>Estado</span
-                  ><strong class="positive">{{receipt.status}}</strong>
+                  ><strong :class="{positive:receipt.status==='Completada'}">{{receipt.status}}</strong>
                 </div>
                 <div><span>Fecha</span><strong>{{receipt.date}}</strong></div>
                 <div><span>Operación</span><strong>{{receipt.id}}</strong></div>
