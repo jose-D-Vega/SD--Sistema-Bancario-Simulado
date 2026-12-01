@@ -482,29 +482,52 @@
                 title="Mis tarjetas"
                 @back="go('opciones')"
               ></page-title>
-              <div class="debit-card" :class="{frozen:cardFrozen}">
+              <div class="card-toolbar">
+                <button
+                  type="button"
+                  class="text-link"
+                  @click="datosTarjetaVisibles=!datosTarjetaVisibles"
+                >
+                  <icon name="eye"></icon>
+                  {{datosTarjetaVisibles?'Ocultar datos':'Ver datos'}}
+                </button>
+                <button type="button" class="text-link" @click="modal='tarjetas'">
+                  Ver todas ({{accounts.length}})
+                </button>
+              </div>
+              <div class="debit-card" :class="{frozen:tarjetaPausada}" v-if="tarjeta">
                 <div><strong>SUDAMERIS</strong><span>DÉBITO</span></div>
                 <span class="chip">▥</span>
-                <h2>•••• &nbsp; •••• &nbsp; •••• &nbsp; 4821</h2>
+                <h2>{{datosTarjetaVisibles?formatearNumeroCuenta(tarjeta.numero):'••• ••• '+tarjeta.numero.slice(-3)}}</h2>
                 <div>
-                  <span>{{profile.name.toUpperCase()}}</span><span>12/29</span>
+                  <span>{{profile.name.toUpperCase()}}</span
+                  ><span>{{datosTarjetaVisibles?tarjeta.vencimiento:'••/••'}}</span>
                 </div>
               </div>
-              <div class="status-label">
-                {{cardFrozen?'◉ Tarjeta pausada':'● Tarjeta activa'}}
+              <p class="muted small" v-if="!tarjeta">
+                Esta cuenta todavía no tiene tarjeta.
+              </p>
+              <div class="card-pin" v-if="tarjeta">
+                <button type="button" class="secondary full" @click="alternarPin">
+                  {{pinVisible?'Ocultar PIN':'Mostrar PIN'}}
+                </button>
+                <div class="pin-display" v-if="pinVisible">
+                  PIN <strong>{{pinValor}}</strong>
+                </div>
+                <p class="error" v-if="pinError">{{pinError}}</p>
               </div>
-              <button
-                class="menu-item"
-                @click="cardFrozen=!cardFrozen;persist();notify(cardFrozen?'Tarjeta pausada':'Tarjeta activada')"
-              >
+              <div class="status-label">
+                {{tarjetaPausada?'◉ Tarjeta pausada':'● Tarjeta activa'}}
+              </div>
+              <button class="menu-item" @click="alternarPausa">
                 <icon name="shield"></icon
                 ><span
                   ><strong
-                    >{{cardFrozen?'Activar tarjeta':'Pausar tarjeta'}}</strong
+                    >{{tarjetaPausada?'Activar tarjeta':'Pausar tarjeta'}}</strong
                   ><small
-                    >{{cardFrozen?'Permití operaciones nuevamente':'Bloqueo temporal de tu tarjeta'}}</small
+                    >{{tarjetaPausada?'Permití operaciones nuevamente':'Bloqueo temporal de tu tarjeta'}}</small
                   ></span
-                ><span class="toggle" :class="{on:!cardFrozen}"></span>
+                ><span class="toggle" :class="{on:!tarjetaPausada}"></span>
               </button>
               <div class="details">
                 <div>
@@ -758,6 +781,22 @@
               </button>
               <button class="secondary full" @click="modal=''">
                 Cancelar
+              </button></template
+            ><template v-else-if="modal==='tarjetas'"
+              ><h2>Mis tarjetas</h2>
+              <button
+                class="account-item"
+                v-for="(a,i) in accounts"
+                :key="a.number"
+                @click="elegirTarjeta(i)"
+              >
+                <span
+                  ><strong>{{tipoLabel(a)}}</strong
+                  ><small>{{a.number}} · {{estadoLabel(a.status)}}</small></span
+                ><strong>{{formatearNumeroCuenta(a.number)}}</strong>
+              </button>
+              <button class="secondary full" @click="modal=''">
+                Cerrar
               </button></template
             ><template v-else
               ><h2>SUDAMERIS</h2>

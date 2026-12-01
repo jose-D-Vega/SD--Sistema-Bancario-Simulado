@@ -133,6 +133,13 @@ input.invalid:focus,textarea.invalid:focus{border-color:#c62828;box-shadow:0 0 0
 .terms-page h2{font-size:27px;margin:0 0 18px;letter-spacing:-.6px}
 .terms-text p{font-size:13.5px;line-height:1.85;color:#3f554b;margin:0 0 14px;text-align:justify}
 .terms-link{color:#2b6540;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+/* Tarjeta: número = cuenta, PIN derivado, ver todas */
+.card-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+.card-toolbar .text-link{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:0}
+.card-toolbar .icon{width:17px;height:17px}
+.card-pin{margin:16px 0 0}
+.pin-display{margin-top:12px;text-align:center;font-size:11px;color:#4a6155;letter-spacing:.12em;text-transform:uppercase}
+.pin-display strong{display:inline-block;margin-left:8px;font:700 24px Manrope,sans-serif;letter-spacing:.35em;color:#143f2c}
 /* En mobile el fondo claro llega hasta abajo (detrás de la barra) en
    Inicio, Perfil y Opciones, sin dejar la franja oscura al final. */
 .app-shell{display:flex;flex-direction:column;padding-bottom:0}

@@ -143,6 +143,7 @@ const app = createApp({
       balance: Number(c.saldo),
       status: c.estado,
       alias: c.alias || null,
+      creado_en: c.creado_en,
       spent: 0,
       spentDate: "",
     });
@@ -253,6 +254,83 @@ const app = createApp({
       const cuenta = accounts.value[index];
       if (cuenta)
         notify("Cuenta ••••" + cuenta.number.slice(-4) + " seleccionada");
+    };
+    // -----------------------------------------------------------------
+    // Tarjetas: el número de tarjeta ES el número de cuenta (acuerdo del
+    // equipo, sin tabla de tarjetas). El PIN se deriva del número de cuenta
+    // con la misma regla que usó el backend para sembrar pin_hash.
+    // -----------------------------------------------------------------
+    const PIN_SALT = "SUDAMERIS-PIN-BCO3:";
+    const pinPara = (numero) => {
+      let h = 2166136261 >>> 0;
+      const s = PIN_SALT + String(numero || "");
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      return String(h % 10000).padStart(4, "0");
+    };
+    const formatearNumeroCuenta = (numero) =>
+      String(numero || "").replace(/(\d{3})(?=\d)/g, "$1 ");
+    const vencimientoDe = (cuenta) => {
+      const base =
+        cuenta && cuenta.creado_en ? new Date(cuenta.creado_en) : null;
+      if (!base || Number.isNaN(base.getTime())) return "12/31";
+      return (
+        String(base.getMonth() + 1).padStart(2, "0") +
+        "/" +
+        String((base.getFullYear() + 5) % 100).padStart(2, "0")
+      );
+    };
+    const datosTarjetaVisibles = ref(true);
+    const pinVisible = ref(false);
+    const pinValor = ref("");
+    const pinError = ref("");
+    const tarjeta = computed(() => {
+      const cuenta = account.value;
+      if (!cuenta) return null;
+      return { numero: cuenta.number, vencimiento: vencimientoDe(cuenta) };
+    });
+    const pausadas = ref([]);
+    try {
+      pausadas.value =
+        JSON.parse(localStorage.getItem("sudameris-tarjetas-pausadas")) || [];
+    } catch {}
+    const tarjetaPausada = computed(
+      () => !!account.value && pausadas.value.includes(account.value.number),
+    );
+    const persistirPausadas = () => {
+      try {
+        localStorage.setItem(
+          "sudameris-tarjetas-pausadas",
+          JSON.stringify(pausadas.value),
+        );
+      } catch {}
+    };
+    const alternarPausa = () => {
+      const numero = account.value && account.value.number;
+      if (!numero) return;
+      pausadas.value = pausadas.value.includes(numero)
+        ? pausadas.value.filter((n) => n !== numero)
+        : [...pausadas.value, numero];
+      persistirPausadas();
+      pinVisible.value = false;
+      notify(tarjetaPausada.value ? "Tarjeta pausada" : "Tarjeta activada");
+    };
+    const alternarPin = () => {
+      pinError.value = "";
+      if (pinVisible.value) {
+        pinVisible.value = false;
+        return;
+      }
+      if (!account.value) return;
+      pinValor.value = pinPara(account.value.number);
+      pinVisible.value = true;
+    };
+    const elegirTarjeta = (index) => {
+      seleccionarCuenta(index);
+      modal.value = "";
+      pinVisible.value = false;
     };
     // El texto legal vive en terminos.md; se carga al abrir la página.
     const terminosParrafos = ref([]);
@@ -892,8 +970,8 @@ const app = createApp({
           );
           activeAccount.value = index >= 0 ? index : 0;
           modal.value = "";
-          notify("Cuenta abierta. Elegí su alias.");
-          abrirAlias(activeAccount.value);
+          go("inicio");
+          notify("Cuenta abierta");
           return;
         }
         const { index } = Bank.openAccount(
@@ -904,8 +982,8 @@ const app = createApp({
         persist();
         activeAccount.value = index;
         modal.value = "";
-        notify("Cuenta abierta. Elegí su alias.");
-        abrirAlias(index);
+        go("inicio");
+        notify("Cuenta abierta");
       } catch (e) {
         nuevaCuentaError.value = e.message;
       }
@@ -1135,6 +1213,7 @@ const app = createApp({
       }
     };
     Vue.watch(activeAccount, () => {
+      pinVisible.value = false;
       if (connected.value && logged.value) cargarMovimientos();
     });
     const reintentar = () => {
@@ -1207,6 +1286,16 @@ const app = createApp({
       estadoLabel,
       formatearAlias,
       seleccionarCuenta,
+      datosTarjetaVisibles,
+      pinVisible,
+      pinValor,
+      pinError,
+      tarjeta,
+      tarjetaPausada,
+      alternarPausa,
+      alternarPin,
+      elegirTarjeta,
+      formatearNumeroCuenta,
       abrirTerminos,
       cerrarTerminos,
       terminosParrafos,
