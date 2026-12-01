@@ -26,6 +26,10 @@ func main() {
 	}
 	defer dbConn.Close()
 
+	// Completa el PIN de las cuentas que no lo tengan (cuentas viejas o
+	// creadas por el endpoint admin sin PIN). Es idempotente.
+	handlers.AsegurarPines(dbConn)
+
 	registro, err := config.CargarRegistroBancos(cfg.RegistroBancosPath)
 	if err != nil {
 		log.Fatalf("no se pudo cargar el registro de bancos: %v", err)

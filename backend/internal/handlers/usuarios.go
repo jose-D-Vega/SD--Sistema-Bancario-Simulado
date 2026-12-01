@@ -103,11 +103,17 @@ func RegistrarUsuario(dbConn *sqlx.DB, bancoID string, duracionSesion time.Durat
 		var cuenta models.Cuenta
 		for intento := 0; intento < 5; intento++ {
 			numeroCuenta := generarNumeroCuenta()
+			pinHash, errPin := bcrypt.GenerateFromPassword(
+				[]byte(generarPinTarjeta(numeroCuenta)), bcrypt.DefaultCost)
+			if errPin != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "error procesando el pin de la tarjeta"})
+				return
+			}
 			err = tx.Get(&cuenta, `
-				INSERT INTO cuentas (banco_id, numero_cuenta, titular, usuario_id, tipo)
-				VALUES ($1, $2, $3, $4, $5)
+				INSERT INTO cuentas (banco_id, numero_cuenta, titular, usuario_id, tipo, pin_hash)
+				VALUES ($1, $2, $3, $4, $5, $6)
 				RETURNING *
-			`, bancoID, numeroCuenta, usuario.Nombre, usuario.ID, tipo)
+			`, bancoID, numeroCuenta, usuario.Nombre, usuario.ID, tipo, string(pinHash))
 			if err == nil {
 				break
 			}
@@ -392,11 +398,17 @@ func CrearMiCuenta(dbConn *sqlx.DB, bancoID string) gin.HandlerFunc {
 		var err error
 		for intento := 0; intento < 5; intento++ {
 			numeroCuenta := generarNumeroCuenta()
+			pinHash, errPin := bcrypt.GenerateFromPassword(
+				[]byte(generarPinTarjeta(numeroCuenta)), bcrypt.DefaultCost)
+			if errPin != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "error procesando el pin de la tarjeta"})
+				return
+			}
 			err = dbConn.Get(&cuenta, `
-				INSERT INTO cuentas (banco_id, numero_cuenta, titular, usuario_id, tipo)
-				VALUES ($1, $2, $3, $4, $5)
+				INSERT INTO cuentas (banco_id, numero_cuenta, titular, usuario_id, tipo, pin_hash)
+				VALUES ($1, $2, $3, $4, $5, $6)
 				RETURNING *
-			`, bancoID, numeroCuenta, usuario.Nombre, usuario.ID, tipo)
+			`, bancoID, numeroCuenta, usuario.Nombre, usuario.ID, tipo, string(pinHash))
 			if err == nil {
 				break
 			}
@@ -496,15 +508,16 @@ func generarTokenSesion() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// generarNumeroCuenta arma un número de cuenta de 9 dígitos al azar. No usa
-// math/rand (predecible) sino crypto/rand, igual que el resto del código
-// que genera identificadores sensibles (ver generarTokenSesion acá mismo y
-// Sign/Verify en internal/crypto).
+// generarNumeroCuenta arma un número de cuenta de 9 dígitos al azar que
+// empieza con 3 (el identificador de BCO3, igual que BCO1/BCO2 en los otros
+// bancos). No usa math/rand (predecible) sino crypto/rand, igual que el resto
+// del código que genera identificadores sensibles (ver generarTokenSesion acá
+// mismo y Sign/Verify en internal/crypto).
 func generarNumeroCuenta() string {
 	var b [8]byte
 	_, _ = rand.Read(b[:]) // crypto/rand.Read no falla en la práctica salvo un error grave del SO
-	n := binary.BigEndian.Uint64(b[:]) % 1_000_000_000
-	return fmt.Sprintf("%09d", n)
+	n := binary.BigEndian.Uint64(b[:]) % 100_000_000
+	return fmt.Sprintf("3%08d", n)
 }
 
 // nullIfVacio convierte un string vacío (o solo espacios) en nil, para
