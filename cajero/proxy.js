@@ -7,7 +7,15 @@ const root = __dirname;
 try {
   for (const line of fs.readFileSync(path.join(root, '.env'), 'utf8').split(/\r?\n/)) {
     const item = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-    if (item && !process.env[item[1]]) process.env[item[1]] = item[2].replace(/^['"]|['"]$/g, '');
+    if (!item) continue;
+    const valor = item[2].replace(/^['"]|['"]$/g, '');
+    // El .env es la fuente de verdad. Si la variable ya venía exportada en
+    // el entorno (un `export` viejo), la pisamos: si no, un ATM_PROXY_PORT
+    // desactualizado seguía mandando sobre el .env.
+    if (process.env[item[1]] !== undefined && process.env[item[1]] !== valor) {
+      console.warn(`[proxy] ${item[1]} ya estaba en el entorno; se usa la del .env`);
+    }
+    process.env[item[1]] = valor;
   }
 } catch (_) {}
 const backend = process.env.ATM_BACKEND_URL || 'http://localhost:8080';
