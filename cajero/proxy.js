@@ -40,8 +40,24 @@ const server = http.createServer(async (req, res) => {
   }
   const segments = url.pathname.split('/').filter(Boolean);
   if (segments.some(s => s.startsWith('.'))) { res.writeHead(404); return res.end(); }
-  const file = url.pathname === '/' ? path.join(root, 'index.html') : path.resolve(root, '.' + decodeURIComponent(url.pathname));
-  if (!file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
+  // El mismo servidor sirve el cajero (raíz y /cajero) y el frontend del
+  // banco (/frontend), para abrir los dos desde el mismo origen.
+  if (url.pathname === '/frontend' || url.pathname === '/frontend/') {
+    res.writeHead(302, { Location: '/frontend/dist/index.html' }); return res.end();
+  }
+  if (url.pathname === '/cajero' || url.pathname === '/cajero/') {
+    res.writeHead(302, { Location: '/' }); return res.end();
+  }
+  let base = root;
+  let rel = url.pathname;
+  if (url.pathname.startsWith('/frontend/')) {
+    base = path.resolve(__dirname, '..', 'frontend');
+    rel = url.pathname.slice('/frontend'.length);
+  } else if (url.pathname.startsWith('/cajero/')) {
+    rel = url.pathname.slice('/cajero'.length);
+  }
+  const file = rel === '/' ? path.join(base, 'index.html') : path.resolve(base, '.' + decodeURIComponent(rel));
+  if (!file.startsWith(base + path.sep)) { res.writeHead(403); return res.end(); }
   try { const data = await fs.promises.readFile(file); res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(data); }
   catch (_) { res.writeHead(404); res.end('Not found'); }
 });

@@ -6,8 +6,8 @@
   // Los datos visuales no son credenciales bancarias. Solo la tarjeta con cuentaNumero
   // configurado puede iniciar llamadas reales al banco.
   const tarjetas = [
-    { id:'sud-ca', banco:'SUDAMERIS', bancoId:'BCO3', emisor:'Sudameris', titular:'Usuario Prueba 1', tipo:'Tarjeta de débito', tipoCuenta:'Caja de ahorro', cuentaNumero:'001-000001', color:'green', numero:'•••• •••• •••• 4821', ultimos4:'4821', estado:'A verificar', vencimiento:'••/29' },
-    { id:'sud-cc', banco:'SUDAMERIS', bancoId:'BCO3', emisor:'Sudameris', titular:'Usuario Prueba 2', tipo:'Tarjeta de débito', tipoCuenta:'Cuenta corriente', cuentaNumero:'001-000002', color:'green dark', numero:'•••• •••• •••• 7390', ultimos4:'7390', estado:'A verificar', vencimiento:'••/29' },
+    { id:'sud-ca', banco:'SUDAMERIS', bancoId:'BCO3', emisor:'Sudameris', titular:'María Teresa Bogado', tipo:'Tarjeta de débito', tipoCuenta:'Cuenta corriente', cuentaNumero:'178339772', color:'green', numero:'178 339 772', ultimos4:'9772', estado:'A verificar', vencimiento:'11/31' },
+    { id:'sud-cc', banco:'SUDAMERIS', bancoId:'BCO3', emisor:'Sudameris', titular:'Lucía Bogado', tipo:'Tarjeta de débito', tipoCuenta:'Caja de ahorro', cuentaNumero:'990929259', color:'green dark', numero:'990 929 259', ultimos4:'9259', estado:'A verificar', vencimiento:'11/31' },
     { id:'continental', banco:'CONTINENTAL', bancoId:'BCO1', emisor:'Banco Continental', titular:'', tipo:'Tarjeta de débito', tipoCuenta:'', cuentaNumero:null, color:'blue', numero:'•••• •••• •••• 6153', ultimos4:'6153', estado:'No disponible', vencimiento:'••/30' },
     { id:'familiar', banco:'FAMILIAR', bancoId:'BCO2', emisor:'Banco Familiar', titular:'', tipo:'Tarjeta de débito', tipoCuenta:'', cuentaNumero:null, color:'gray', numero:'•••• •••• •••• 2947', ultimos4:'2947', estado:'No disponible', vencimiento:'••/30' },
     { id:'itau', banco:'ITAÚ', bancoId:'BCO4', emisor:'Banco Itaú', titular:'', tipo:'Tarjeta de débito', tipoCuenta:'', cuentaNumero:null, color:'orange', numero:'•••• •••• •••• 8306', ultimos4:'8306', estado:'No disponible', vencimiento:'••/31' }
