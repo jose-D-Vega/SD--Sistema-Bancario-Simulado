@@ -6,7 +6,18 @@
 
   const formatoGs = new Intl.NumberFormat('es-PY');
 
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      await global.ATMData.ready;
+    } catch (error) {
+      const contenido = document.getElementById('pantalla-contenido');
+      if (contenido) {
+        const detalle = global.ATMData.escapeHtml(error?.message || 'No se pudo cargar la configuración de tarjetas.');
+        contenido.innerHTML = `<div class="feedback-msg feedback-msg--error" role="alert">${detalle}</div>`;
+      }
+      return;
+    }
+
     const contenedor = document.getElementById('pantalla-contenido');
     const tituloEl = document.getElementById('screen-title');
     const relojEl = document.getElementById('atm-reloj');
@@ -24,9 +35,10 @@
     const cerrarDrawer = () => { drawer.hidden = true; backdrop.hidden = true; };
     const abrirDrawer = () => {
       if (global.ATMState.datos.pantallaActual !== 'bienvenida') return;
+      const escapar = global.ATMData.escapeHtml;
       listaTarjetas.innerHTML = global.ATMData.obtenerTarjetas().map((t) => `
-        <button type="button" class="demo-bank-card card-tone-${t.color.replace(' ', '-')} ${t.id === global.ATMState.datos.tarjetaSeleccionadaId ? 'is-selected' : ''}" draggable="true" data-card-id="${t.id}" aria-label="Seleccionar ${t.emisor}, ${t.tipoCuenta}">
-          <span class="demo-card-bank">${t.banco}<small>DÉBITO</small></span><span class="demo-card-chip"></span><span class="demo-card-number">${t.numero}</span><span class="demo-card-holder">${t.titular}</span><span class="demo-card-bottom"><span>${t.tipoCuenta}</span><strong>${t.ultimos4}</strong></span>
+        <button type="button" class="demo-bank-card card-tone-${t.color.replace(' ', '-')} ${t.id === global.ATMState.datos.tarjetaSeleccionadaId ? 'is-selected' : ''}" draggable="true" data-card-id="${escapar(t.id)}" aria-label="Seleccionar ${escapar(t.emisor)}, ${escapar(t.tipoCuenta)}">
+          <span class="demo-card-bank">${escapar(t.banco)}<small>DÉBITO</small></span><span class="demo-card-chip"></span><span class="demo-card-number">${escapar(t.numero)}</span><span class="demo-card-holder">${escapar(t.titular)}</span><span class="demo-card-bottom"><span>${escapar(t.tipoCuenta)}</span><strong>${escapar(t.ultimos4)}</strong></span>
         </button>`).join('');
       listaTarjetas.querySelectorAll('[data-card-id]').forEach((card) => {
         card.addEventListener('click', () => {

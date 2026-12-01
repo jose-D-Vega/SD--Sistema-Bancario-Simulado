@@ -5,13 +5,58 @@
   const PENDING_OPERATION_KEY = 'sudameris-atm-pending-operation-v1';
   // Los datos visuales no son credenciales bancarias. Solo la tarjeta con cuentaNumero
   // configurado puede iniciar llamadas reales al banco.
-  const tarjetas = [
-    { id:'sud-ca', banco:'SUDAMERIS', bancoId:'BCO3', emisor:'Sudameris', titular:'María Teresa Bogado', tipo:'Tarjeta de débito', tipoCuenta:'Cuenta corriente', cuentaNumero:'178339772', color:'green', numero:'178 339 772', ultimos4:'9772', estado:'A verificar', vencimiento:'11/31' },
-    { id:'sud-cc', banco:'SUDAMERIS', bancoId:'BCO3', emisor:'Sudameris', titular:'Lucía Bogado', tipo:'Tarjeta de débito', tipoCuenta:'Caja de ahorro', cuentaNumero:'990929259', color:'green dark', numero:'990 929 259', ultimos4:'9259', estado:'A verificar', vencimiento:'11/31' },
-    { id:'continental', banco:'CONTINENTAL', bancoId:'BCO1', emisor:'Banco Continental', titular:'', tipo:'Tarjeta de débito', tipoCuenta:'', cuentaNumero:null, color:'blue', numero:'•••• •••• •••• 6153', ultimos4:'6153', estado:'No disponible', vencimiento:'••/30' },
-    { id:'familiar', banco:'FAMILIAR', bancoId:'BCO2', emisor:'Banco Familiar', titular:'', tipo:'Tarjeta de débito', tipoCuenta:'', cuentaNumero:null, color:'gray', numero:'•••• •••• •••• 2947', ultimos4:'2947', estado:'No disponible', vencimiento:'••/30' },
-    { id:'itau', banco:'ITAÚ', bancoId:'BCO4', emisor:'Banco Itaú', titular:'', tipo:'Tarjeta de débito', tipoCuenta:'', cuentaNumero:null, color:'orange', numero:'•••• •••• •••• 8306', ultimos4:'8306', estado:'No disponible', vencimiento:'••/31' }
-  ];
+  let tarjetas = [];
+  const coloresTarjeta = new Set(['green', 'green dark', 'blue', 'gray', 'orange']);
+  const camposTexto = ['banco', 'emisor', 'titular', 'tipo', 'tipoCuenta', 'numero', 'ultimos4', 'vencimiento', 'color', 'estado'];
+
+  function validarTarjetas(configuracion) {
+    if (!Array.isArray(configuracion) || configuracion.length !== 5) {
+      throw new Error('tarjetas.json debe contener exactamente cinco tarjetas.');
+    }
+
+    const ids = new Set();
+    return configuracion.map((tarjeta, indice) => {
+      const etiqueta = `tarjetas.json: registro ${indice + 1}`;
+      if (!tarjeta || typeof tarjeta !== 'object' || Array.isArray(tarjeta)) {
+        throw new Error(`${etiqueta} debe ser un objeto.`);
+      }
+      if (typeof tarjeta.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(tarjeta.id)) {
+        throw new Error(`${etiqueta}: id inválido.`);
+      }
+      if (ids.has(tarjeta.id)) throw new Error(`${etiqueta}: id duplicado (${tarjeta.id}).`);
+      ids.add(tarjeta.id);
+      if (typeof tarjeta.bancoId !== 'string' || !/^[A-Z0-9_-]+$/.test(tarjeta.bancoId)) {
+        throw new Error(`${etiqueta}: bancoId inválido.`);
+      }
+      if (tarjeta.cuentaNumero !== null && (typeof tarjeta.cuentaNumero !== 'string' || !tarjeta.cuentaNumero.trim())) {
+        throw new Error(`${etiqueta}: cuentaNumero debe ser texto no vacío o null.`);
+      }
+      for (const campo of camposTexto) {
+        if (typeof tarjeta[campo] !== 'string') throw new Error(`${etiqueta}: ${campo} debe ser texto.`);
+      }
+      for (const campo of ['banco', 'emisor', 'numero', 'vencimiento']) {
+        if (!tarjeta[campo].trim()) throw new Error(`${etiqueta}: ${campo} no puede estar vacío.`);
+      }
+      if (!/^\d{4}$/.test(tarjeta.ultimos4)) throw new Error(`${etiqueta}: ultimos4 debe contener cuatro dígitos.`);
+      if (!coloresTarjeta.has(tarjeta.color)) throw new Error(`${etiqueta}: color no reconocido.`);
+      for (const campo of ['pin', 'password', 'apiKey', 'api_key', 'token']) {
+        if (Object.prototype.hasOwnProperty.call(tarjeta, campo)) {
+          throw new Error(`${etiqueta}: no se permiten credenciales en la configuración de tarjetas.`);
+        }
+      }
+      return { ...tarjeta };
+    });
+  }
+
+  const cargaTarjetas = fetch(new URL('data/tarjetas.json', global.location.href), { cache: 'no-store' })
+    .then((response) => {
+      if (!response.ok) throw new Error(`No se pudo cargar tarjetas.json (HTTP ${response.status}).`);
+      return response.json();
+    })
+    .then((configuracion) => { tarjetas = validarTarjetas(configuracion); });
+  // La promesa también se espera desde el arranque de la UI; este handler evita
+  // un unhandledrejection si la descarga falla antes de DOMContentLoaded.
+  cargaTarjetas.catch(() => {});
   class ATMError extends Error { constructor(message, code, status) { super(message); this.code=code; this.status=status; } }
   const errorMessages = {
     CUENTA_NO_CONFIGURADA: 'Esta tarjeta no tiene una cuenta real configurada.', CUENTA_NO_EXISTE: 'No encontramos esa cuenta.',
@@ -37,7 +82,7 @@
   const normalize = d => ({ bancoId:d.banco_id, numeroCuenta:d.numero_cuenta, titular:d.titular||'No disponible', estado:d.estado, tipo:d.tipo||'No disponible', saldo:Object.prototype.hasOwnProperty.call(d,'saldo')?d.saldo:null, numeroEnmascarado:mask(d.numero_cuenta), moneda:'PYG' });
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
   const ATMData={
-    CONFIG_ATM, ATMError, escapeHtml,
+    CONFIG_ATM, ATMError, escapeHtml, ready: cargaTarjetas,
     obtenerTarjetas(){return tarjetas.map(t=>({...t}));},
     obtenerTarjeta(id){const t=tarjetas.find(x=>x.id===id); return t?{...t}:null;},
     obtenerTarjetaDebito(){const t=this.obtenerTarjeta(global.ATMState.datos.tarjetaSesionId); return {...t,titular:global.ATMState.datos.cuenta?.titular||t.titular,numeroEnmascarado:t.numero,tipoCuentaAsociada:global.ATMState.datos.cuenta?.tipo||t.tipoCuenta,cuentaVinculada:global.ATMState.datos.cuenta?.numeroEnmascarado||'No configurada'};},
