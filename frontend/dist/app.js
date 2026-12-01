@@ -529,7 +529,11 @@ const app = createApp({
         const vistos = new Set();
         bancos.value = respuesta.bancos.filter((b) => {
           if (!b || typeof b.banco_id !== "string" || !b.banco_id.trim() ||
-              typeof b.nombre !== "string" || !b.nombre.trim() || vistos.has(b.banco_id)) return false;
+              vistos.has(b.banco_id)) return false;
+          // "nombre" es informativo y puede venir vacío (el registro de
+          // bancos lo deja opcional) — se rellena con el banco_id en vez
+          // de descartar el banco entero del selector.
+          b.nombre = (typeof b.nombre === "string" && b.nombre.trim()) ? b.nombre : b.banco_id;
           vistos.add(b.banco_id);
           return true;
         });
@@ -606,12 +610,16 @@ const app = createApp({
             );
             if (!destino || destino.banco !== transfer.value.bank ||
                 typeof destino.numero_cuenta !== "string" || !destino.numero_cuenta ||
-                typeof destino.titular !== "string" || !destino.titular ||
+                typeof destino.titular !== "string" ||
                 typeof destino.activa !== "boolean")
               throw Error("El servidor devolvió datos de destinatario inválidos.");
             if (!destino.activa)
               throw Error("La cuenta de destino está inactiva.");
-            transfer.value.name = destino.titular;
+            // El doc 02 §5 deja "titular" opcional, a criterio de cada
+            // banco (ej. Continental lo manda vacío) — no podemos exigir
+            // que venga no-vacío sin romper con bancos reales que no lo
+            // completan.
+            transfer.value.name = destino.titular || "Titular no informado";
             transfer.value.numeroDestino = destino.numero_cuenta;
             transfer.value.destinoBanco = destino.banco;
             transfer.value.activa = destino.activa;
